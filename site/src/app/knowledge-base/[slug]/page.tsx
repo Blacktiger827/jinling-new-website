@@ -32,6 +32,10 @@ const RELATED_OVERRIDES: Record<
   string,
   { title: string; slugs: string[] }
 > = {
+  "is-304-stainless-steel-magnetic": {
+    title: "Related Posts",
+    slugs: ["304-vs-316l-food-equipment-upgrade", "304-vs-316-stainless-steel"],
+  },
   "choose-stainless-steel-supplier-china": {
     title: "Related Posts",
     slugs: ["how-to-read-mill-test-certificate", "stainless-steel-samples-mtc-certificate-of-origin"],
@@ -310,6 +314,19 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
               category as keyof typeof KB_CATEGORY_NAMES
             ] || "Stainless Steel Guide",
         }),
+        ...(slug === "is-304-stainless-steel-magnetic"
+          ? [{
+              "@context": "https://schema.org",
+              "@type": "VideoObject",
+              name: "Why a Magnet Test Cannot Identify Stainless Steel on Its Own",
+              description: "Jinling Metals demonstrates magnetic attraction on labelled stainless steel samples and at the edge of a formed section. The demonstration does not independently verify the sample grades.",
+              thumbnailUrl: "https://www.jinlingmetals.com/images/blog/is-304-stainless-steel-magnetic/magnet-demonstration-poster.jpg",
+              contentUrl: "https://www.jinlingmetals.com/videos/blog/is-304-stainless-steel-magnetic/stainless-steel-magnet-demonstration.mp4",
+              uploadDate: content.publishedAt,
+              duration: "PT1M2.65S",
+              inLanguage: "en",
+            }]
+          : []),
         ...(faqSchema ? [faqSchema] : []),
       ]}
       breadcrumbs={[

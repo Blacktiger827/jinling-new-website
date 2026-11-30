@@ -248,6 +248,19 @@ function applyYouTubeHtmlTransforms(htmlContent: string) {
   );
 }
 
+function applyLocalVideoHtmlTransforms(htmlContent: string) {
+  // Only opt in explicit, local blog-video links with a local poster.
+  // Leave all other links and remark's HTML sanitization unchanged.
+  return htmlContent.replace(
+    /<p><a href="(\/videos\/blog\/[a-z0-9/-]+\.mp4)" title="poster:(\/images\/blog\/[a-z0-9/-]+\.(?:webp|jpg|png))">([\s\S]*?)<\/a><\/p>/g,
+    (_paragraphHtml, videoPath: string, posterPath: string, labelHtml: string) => {
+      const label = escapeTableLabel(getPlainTableLabel(labelHtml));
+
+      return `<figure class="not-prose my-8"><video class="mx-auto block aspect-[9/16] w-full max-w-[22.5rem] rounded-lg bg-black" width="720" height="1280" controls playsinline preload="none" poster="${posterPath}" aria-label="${label}"><source src="${videoPath}" type="video/mp4" />Your browser does not support embedded video. <a href="${videoPath}">Watch the video</a>.</video><figcaption class="mt-3 text-center text-sm leading-6 text-text-secondary">${label}</figcaption></figure>`;
+    }
+  );
+}
+
 export async function renderMarkdownToHtml(markdown: string): Promise<string> {
   const processed = await remark().use(remarkGfm).use(html).process(markdown);
   let renderedHtml = processed
@@ -256,6 +269,7 @@ export async function renderMarkdownToHtml(markdown: string): Promise<string> {
 
   renderedHtml = applyTableHtmlTransforms(renderedHtml);
   renderedHtml = applyYouTubeHtmlTransforms(renderedHtml);
+  renderedHtml = applyLocalVideoHtmlTransforms(renderedHtml);
 
   return renderedHtml;
 }

@@ -8,11 +8,11 @@ export const guideCoverBySlug: Record<string, string> = {
   "stainless-steel-protective-film-selection-guide":
     "/images/blog/stainless-steel-protective-film/stainless-steel-protective-film-processing-line.jpg",
   "304-vs-316-stainless-steel":
-    "/images/resources/guide-cover-grade-application.jpg",
+    "/images/resources/guide-cover-grade-application-preview.webp",
   "304-vs-316l-food-equipment-upgrade":
-    "/images/blog/304-vs-316l-food-equipment/304-316l-food-equipment-kitchen-hero.jpg",
+    "/images/blog/304-vs-316l-food-equipment/304-316l-food-equipment-kitchen-preview.webp",
   "201-vs-304-stainless-steel":
-    "/images/resources/guide-cover-grade-application.jpg",
+    "/images/resources/guide-cover-grade-application-preview.webp",
   "2b-vs-ba-surface-finish":
     "/images/resources/guide-cover-surface-fabrication.jpg",
   "no4-vs-hairline-finish":
