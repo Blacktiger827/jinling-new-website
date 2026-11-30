@@ -12,6 +12,7 @@ export const stainlessSteelGuideCategorySections = [
     description:
       "Start here when the decision depends on grade family, service environment, corrosion exposure, or where the stainless steel will be used.",
     articleSlugs: [
+      "is-304-stainless-steel-magnetic",
       "304-vs-316-stainless-steel",
       "304-vs-316l-food-equipment-upgrade",
       "201-vs-304-stainless-steel",

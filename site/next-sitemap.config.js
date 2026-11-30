@@ -7,6 +7,8 @@ const publishedKnowledgeBasePaths = new Set(
 
 module.exports = {
   siteUrl: "https://www.jinlingmetals.com",
+  // The deployed artifact is the static export, not public/.
+  outDir: "out",
   generateRobotsTxt: true,
   sitemapSize: 5000,
   exclude: ["/get-quote"],
