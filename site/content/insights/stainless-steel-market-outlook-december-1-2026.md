@@ -132,7 +132,7 @@ The [Carbon Border Adjustment Mechanism (CBAM)](https://taxation-customs.ec.euro
 
 ### Fourth, anti-dumping investigations in India and Vietnam are creating additional export uncertainty.
 
-[India’s investigation](https://www.dgtr.gov.in/en/anti-dumping-cases/anti-dumping-investigation-concerning-imports-cold-rolled-flat-products) into cold-rolled stainless steel flat products in the 300 and 400 series from China, Indonesia and Vietnam was initiated on September 29, 2025, and its completion deadline was extended in September 2026. [Vietnam initiated a separate investigation](https://moit.gov.vn/tin-tuc/bo-truong-bo-cong-thuong-ban-hanh-quyet-dinh-dieu-tra-chong-ban-pha-gia-thep-khong-gi-can-nguoi-tu-trung-quoc-indoneisa-.html) into certain cold-rolled stainless steel products from China, Indonesia and Taiwan, China, on November 6, 2026. Buyers should check each case’s product scope and current status when assessing potential import costs.
+India’s investigation into cold-rolled stainless steel flat products in the 300 and 400 series from China, Indonesia and Vietnam was initiated on September 29, 2025, and its completion deadline was extended in September 2026. Vietnam initiated a separate investigation into certain cold-rolled stainless steel products from China, Indonesia and Taiwan, China, on November 6, 2026. Buyers should check each case’s product scope and current status when assessing potential import costs.
 
 In addition to these markets, Chinese stainless steel products faced approximately eight overseas trade investigations in 2026. Trade remedy measures are increasingly becoming a major factor influencing global stainless steel trade flows.
 
