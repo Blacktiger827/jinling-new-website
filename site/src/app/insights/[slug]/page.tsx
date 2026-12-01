@@ -8,6 +8,7 @@ import {
   customMarketInsightHeroSlugs,
   latestMarketReportSlugs,
   priceInventoryReportSlugs,
+  relatedMarketReportSlugs,
 } from "@/lib/market-insight-groups";
 import {
   buildArticleSchema,
@@ -114,6 +115,14 @@ function MarketInsightArticleHero({
 
 function getNearbyMarketNotes(slug: string) {
   const allInsights = getContentList("insights");
+  const curatedRelatedSlugs = relatedMarketReportSlugs[slug];
+
+  if (curatedRelatedSlugs) {
+    return curatedRelatedSlugs
+      .map((relatedSlug) => allInsights.find((item) => item.slug === relatedSlug))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .slice(0, 2);
+  }
 
   const clusterSlugs = priceInventoryReportSlugSet.has(slug)
     ? priceInventoryReportSlugs

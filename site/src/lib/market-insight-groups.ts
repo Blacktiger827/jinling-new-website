@@ -1,4 +1,5 @@
 ﻿export const latestMarketReportSlugs = [
+  "stainless-steel-market-outlook-december-1-2026",
   "china-stainless-steel-prices-inventory-update-november-1-10-2026",
   "china-stainless-steel-prices-inventory-update-october-12-16-2026",
   "china-stainless-steel-prices-inventory-update-aug-24-sep-6-2026",
@@ -34,6 +35,7 @@ export const policyExportNewsReportSlugs = [
 ] as const;
 
 export const marketReviewOutlookReportSlugs = [
+  "stainless-steel-market-outlook-december-1-2026",
   "stainless-steel-prices-inventory-insights-in-china-2025-market-review-2026-outlook",
   "stainless-insights-in-china-mid-year-review-of-the-stainless-steel-market-in-2025",
 ] as const;
@@ -44,3 +46,10 @@ export const customMarketInsightHeroSlugs = [
   ...policyExportNewsReportSlugs,
   ...marketReviewOutlookReportSlugs,
 ] as const;
+
+export const relatedMarketReportSlugs: Record<string, readonly string[]> = {
+  "stainless-steel-market-outlook-december-1-2026": [
+    "stainless-steel-prices-inventory-insights-in-china-2025-market-review-2026-outlook",
+    "stainless-insights-in-china-mid-year-review-of-the-stainless-steel-market-in-2025",
+  ],
+};
