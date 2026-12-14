@@ -32,6 +32,10 @@ const RELATED_OVERRIDES: Record<
   string,
   { title: string; slugs: string[] }
 > = {
+  "stainless-steel-sheet-sizes-for-elevator-panels": {
+    title: "Related Posts",
+    slugs: ["no4-vs-hairline-finish", "stainless-steel-protective-film-selection-guide"],
+  },
   "is-304-stainless-steel-magnetic": {
     title: "Related Posts",
     slugs: ["304-vs-316l-food-equipment-upgrade", "304-vs-316-stainless-steel"],

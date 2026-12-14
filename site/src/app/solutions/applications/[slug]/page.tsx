@@ -3420,6 +3420,14 @@ function ElevatorInteriorsSelectionGuide() {
             confirm finish direction, panel size, protective film, packing
             method, and installation environment before ordering.
           </p>
+          <p className="mt-4 text-sm leading-6">
+            <Link
+              href="/knowledge-base/stainless-steel-sheet-sizes-for-elevator-panels"
+              className="font-semibold text-[#8a6b32] underline underline-offset-4 transition hover:text-[#111820]"
+            >
+              How to Choose Stock Sheet Sizes for Elevator Panels
+            </Link>
+          </p>
         </div>
       </div>
     </section>
