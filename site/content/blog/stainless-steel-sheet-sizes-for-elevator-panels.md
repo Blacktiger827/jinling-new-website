@@ -25,7 +25,7 @@ An elevator panel drawing can show three different sets of dimensions. Make sure
 | Flat blank dimensions | The size and shape of the part before bending, including the material needed to form returns or flanges. |
 | Stock sheet dimensions | The width and length of the sheet you buy. The usable cutting area depends on the delivered dimensions, edge condition, and the fabricator’s margins. |
 
-If a door skin has folded returns, use the approved flat pattern for nesting. The fabricator calculates the developed size using the material thickness, bend geometry, and its forming setup. Request the current flat-pattern DXF or dimensioned drawing, with the visible face and required finish direction marked. [SendCutSend sheet metal bending reference](https://sendcutsend.com/bending-calculator/)
+If a door skin has folded returns, use the approved flat pattern for nesting. The fabricator calculates the developed size using the material thickness, bend geometry, and its forming setup. Request the current flat-pattern DXF or dimensioned drawing, with the visible face and required finish direction marked.
 
 ## Can you use 1,219 mm sheet instead of 1,250 mm for elevator panels?
 
@@ -41,13 +41,13 @@ The narrower sheet may still work if the blanks fit end to end along the length 
 
 ## Mark the finish direction before nesting
 
-On [hairline stainless steel](/surfaces/stainless-steel-hairline-finish) and directional No. 4 finishes, rotating a blank by 90 degrees changes how the finish runs on the installed panel. Mark the required direction on the drawing relative to the installed panel and carry that direction into the flat pattern. For adjacent panels with tight appearance requirements, confirm whether the shop may turn blanks end for end and review the parts together under representative lighting. [Euro Inox stainless steel installation guide](https://teamstainless.org/wp-content/uploads/2025/04/ErectionInstallation_EN.pdf#page=21)
+On [hairline stainless steel](/surfaces/stainless-steel-hairline-finish) and directional No. 4 finishes, rotating a blank by 90 degrees changes how the finish runs on the installed panel. Mark the required direction on the drawing relative to the installed panel and carry that direction into the flat pattern. For adjacent panels with tight appearance requirements, confirm whether the shop may turn blanks end for end and review the parts together under representative lighting.
 
 If the shop will laser cut with the film attached, confirm the film grade and compatibility with the cutting equipment during quoting. Include the visible face and film requirements on the order. [Jinling protective film selection guide](/knowledge-base/stainless-steel-protective-film-selection-guide)
 
 ## Compare the cost per acceptable part
 
-Request both quotes against the same drawing revision, finish, quantity, and scope. If both suppliers are quoting laser-cut blanks, compare the total cost for that scope divided by the number of acceptable blanks. If you are buying formed panels, include forming in both quotes. Ask how each supplier treats unused material and remnants, and compare lead times alongside the quoted cost. [Autodesk guidance on comparing sheet sizes and nesting costs](https://www.autodesk.com/products/fusion-360/blog/nesting-in-manufacturing-a-complete-guide-to-optimizing-material-usage-and-how-fusion-for-manufacturing-can-help/)
+Request both quotes against the same drawing revision, finish, quantity, and scope. If both suppliers are quoting laser-cut blanks, compare the total cost for that scope divided by the number of acceptable blanks. If you are buying formed panels, include forming in both quotes. Ask how each supplier treats unused material and remnants, and compare lead times alongside the quoted cost.
 
 Before releasing a production order on an alternative width, have the fabricator confirm the layout and agree what to inspect on the first part. For visible panels, check the critical dimensions, edge quality, finish direction, and appearance next to its neighboring panel where applicable.
 
