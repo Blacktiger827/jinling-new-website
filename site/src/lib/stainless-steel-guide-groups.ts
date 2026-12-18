@@ -29,6 +29,7 @@ export const stainlessSteelGuideCategorySections = [
     description:
       "Use these guides when surface appearance, protective film, welding, bending, cutting, forming, or post-processing risk matters.",
     articleSlugs: [
+      "8k-vs-10k-vs-12k-mirror-stainless-steel",
       "stainless-steel-sheet-sizes-for-elevator-panels",
       "stainless-steel-finish-variation-between-batches",
       "stainless-steel-protective-film-selection-guide",

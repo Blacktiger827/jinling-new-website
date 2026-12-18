@@ -16,7 +16,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Image from "next/image";
 import articleList from "../articles.json";
-import { isPublishedKnowledgeBaseSlug } from "@/lib/content";
+import { getContentList, isPublishedKnowledgeBaseSlug } from "@/lib/content";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -265,7 +265,17 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
   // Hand-curated overrides take priority; otherwise pick the three
   // articles topically closest to this one (slug + title token overlap,
   // weighted on top of same-category baseline).
-  const relatedOverride = RELATED_OVERRIDES[slug];
+  const relatedOverride =
+    slug === "8k-vs-10k-vs-12k-mirror-stainless-steel"
+      ? {
+          title: "Related Posts",
+          slugs: getContentList("blog")
+            .filter((article) => article.slug !== slug)
+            .sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""))
+            .slice(0, 2)
+            .map((article) => article.slug),
+        }
+      : RELATED_OVERRIDES[slug];
   const related = relatedOverride
     ? relatedOverride.slugs
         .map((relatedSlug) =>
