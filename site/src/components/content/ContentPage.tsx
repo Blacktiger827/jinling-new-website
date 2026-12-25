@@ -342,7 +342,7 @@ export function ContentPage({
         <div
           className={`mt-5 grid gap-6 sm:grid-cols-2${
             pageUrl === "/knowledge-base/brazil-hot-rolled-stainless-steel-anti-dumping"
-              ? " sm:[&>article:last-child]:flex sm:[&>article:last-child]:flex-col sm:[&>article:last-child>div]:grow"
+              ? " sm:[&>article:last-child]:flex sm:[&>article:last-child]:flex-col sm:[&>article:last-child>div]:grow sm:[&>article:last-child>div>h3]:grow"
               : ""
           }`}
         >
