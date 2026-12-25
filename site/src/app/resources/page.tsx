@@ -8,7 +8,7 @@ import {
 } from "@/components/content/guidePosterCovers";
 import { getContentList, type ContentItem } from "@/lib/content";
 import { latestMarketReportSlugs } from "@/lib/market-insight-groups";
-import { stainlessSteelGuideCategorySections } from "@/lib/stainless-steel-guide-groups";
+import { getGuideSectionForArticle, stainlessSteelGuideCategorySections } from "@/lib/stainless-steel-guide-groups";
 
 export const metadata: Metadata = {
   title:
@@ -201,7 +201,7 @@ function GuideMiniCard({ article }: { article: ContentItem }) {
       </div>
       <article className="flex min-w-0 flex-col p-3.5">
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7c8792]">
-          {article.category || "Stainless Steel Guide"}
+          {getGuideSectionForArticle(article.slug)?.label || "Stainless Steel Guide"}
         </span>
         <h3 className="mt-2 line-clamp-2 text-[0.96rem] font-semibold leading-tight text-[#111820] transition group-hover:text-[#b99418]">
           {article.title}

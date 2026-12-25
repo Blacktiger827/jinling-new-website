@@ -4,6 +4,7 @@ import { getContentList } from "@/lib/content";
 import {
   allStainlessSteelGuidesCategory,
   getStainlessSteelGuidePageCategoryById,
+  getOrderedGuides,
   STAINLESS_STEEL_GUIDES_PER_PAGE,
   stainlessSteelGuideCategorySections,
 } from "@/lib/stainless-steel-guide-groups";
@@ -16,29 +17,11 @@ interface Props {
   params: Promise<{ category: string; page: string }>;
 }
 
-type GuideArticle = ReturnType<typeof getContentList>[number];
-
-function getArticlesBySlugOrder(
-  articles: GuideArticle[],
-  slugs: readonly string[]
-) {
-  return slugs
-    .map((slug) => articles.find((article) => article.slug === slug))
-    .filter((article): article is GuideArticle => Boolean(article))
-    .sort((articleA, articleB) =>
-      (articleB.publishedAt || "").localeCompare(articleA.publishedAt || "")
-    );
-}
-
 function getCategoryArticles(categoryId: string) {
   const current = getStainlessSteelGuidePageCategoryById(categoryId);
   if (!current) return [];
 
-  const articleSummaries = getContentList("blog").sort((articleA, articleB) =>
-    (articleB.publishedAt || "").localeCompare(articleA.publishedAt || "")
-  );
-
-  return getArticlesBySlugOrder(articleSummaries, current.articleSlugs);
+  return getOrderedGuides(getContentList("blog"), current.articleSlugs);
 }
 
 function PaginationNav({
