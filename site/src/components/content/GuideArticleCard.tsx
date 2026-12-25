@@ -1,4 +1,5 @@
 import type { ContentItem } from "@/lib/content";
+import { getGuideSectionForArticle } from "@/lib/stainless-steel-guide-groups";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -72,7 +73,7 @@ export function GuideArticleCard({ article }: { article: ContentItem }) {
         </div>
         <div className="flex min-h-[13rem] flex-col p-5 sm:p-6">
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-text-light">
-            {article.category || "Stainless Steel Guide"}
+            {getGuideSectionForArticle(article.slug)?.label || "Stainless Steel Guide"}
           </span>
           {!hasOverlayTitle ? (
             <h3 className="mt-3 text-[1.35rem] font-semibold leading-tight text-brand-dark transition group-hover:text-brand-accent sm:text-[1.55rem]">

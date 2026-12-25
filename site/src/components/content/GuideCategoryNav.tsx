@@ -37,7 +37,7 @@ export function GuideCategoryNav({
               key={item.id}
               href={item.href}
               aria-current={item.id === activeId ? "page" : undefined}
-              className={`block w-full whitespace-nowrap border border-transparent px-3 py-3 text-sm font-semibold leading-none transition ${
+              className={`block w-full whitespace-normal border border-transparent px-3 py-3 text-sm font-semibold leading-snug transition ${
                 index % 2 === 0
                   ? "bg-brand-dark text-white hover:border-brand-accent hover:text-brand-accent"
                   : "bg-brand-accent text-brand-dark hover:bg-brand-accent-hover"

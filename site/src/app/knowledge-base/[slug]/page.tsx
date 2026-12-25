@@ -1,4 +1,10 @@
-﻿import { getContent, getContentSlugs, renderMarkdownToHtml } from "@/lib/content";
+﻿import {
+  getContent,
+  getContentList,
+  getContentSlugs,
+  isPublishedKnowledgeBaseSlug,
+  renderMarkdownToHtml,
+} from "@/lib/content";
 import {
   buildKnowledgeBaseArticleMarkdown,
   getKnowledgeBaseArticleExperience,
@@ -16,7 +22,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Image from "next/image";
 import articleList from "../articles.json";
-import { getContentList, isPublishedKnowledgeBaseSlug } from "@/lib/content";
+import { getGuideSectionForArticle, getOrderedGuides } from "@/lib/stainless-steel-guide-groups";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -39,10 +45,6 @@ const RELATED_OVERRIDES: Record<
   "is-304-stainless-steel-magnetic": {
     title: "Related Posts",
     slugs: ["304-vs-316l-food-equipment-upgrade", "304-vs-316-stainless-steel"],
-  },
-  "choose-stainless-steel-supplier-china": {
-    title: "Related Posts",
-    slugs: ["how-to-read-mill-test-certificate", "stainless-steel-samples-mtc-certificate-of-origin"],
   },
   "stainless-steel-finish-variation-between-batches": {
     title: "Related Posts",
@@ -82,14 +84,6 @@ const RELATED_OVERRIDES: Record<
       "indonesia-origin-tariff-driven-sourcing",
       "china-vs-european-stainless-steel-quality",
       "what-the-2026-china-export-licence-changes-for-stainless-buyers",
-    ],
-  },
-  "food-grade-stainless-steel-certified-or-labeled": {
-    title: "Related Posts",
-    slugs: [
-      "304-vs-316-stainless-steel",
-      "how-to-read-mill-test-certificate",
-      "stainless-steel-samples-mtc-certificate-of-origin",
     ],
   },
   "304-vs-316l-food-equipment-upgrade": {
@@ -246,6 +240,8 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
   const useCleanGuideArticle = isPublishedKnowledgeBaseSlug(slug);
   const currentArticle = publishedArticleList.find((a) => a.slug === slug);
   const category = (currentArticle?.category || "material-guide") as KBCategorySlug;
+  const section = getGuideSectionForArticle(slug);
+  const sectionLabel = section?.label || KB_CATEGORY_NAMES[category] || "Stainless Steel Guide";
   const faqEntries = extractFaqEntries(content.content);
   const experience = getKnowledgeBaseArticleExperience({
     title: content.title,
@@ -262,20 +258,21 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
   );
   const faqSchema = experience.showFaq ? buildFaqSchema(faqEntries) : null;
 
-  // Hand-curated overrides take priority; otherwise pick the three
-  // articles topically closest to this one (slug + title token overlap,
-  // weighted on top of same-category baseline).
-  const relatedOverride =
-    slug === "8k-vs-10k-vs-12k-mirror-stainless-steel"
-      ? {
-          title: "Related Posts",
-          slugs: getContentList("blog")
-            .filter((article) => article.slug !== slug)
-            .sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""))
-            .slice(0, 2)
-            .map((article) => article.slug),
-        }
-      : RELATED_OVERRIDES[slug];
+  // Keep curated links. Otherwise use the adjacent posts in the public category,
+  // taking both from the same side at the newest and oldest entries.
+  let relatedOverride = RELATED_OVERRIDES[slug];
+  if (section && !relatedOverride) {
+    const guides = getOrderedGuides(getContentList("blog"), section.articleSlugs);
+    const index = guides.findIndex((article) => article.slug === slug);
+    const start = Math.max(0, Math.min(index - 1, guides.length - 3));
+    relatedOverride = {
+      title: "Related Posts",
+      slugs: guides
+        .slice(start, start + 3)
+        .filter((article) => article.slug !== slug)
+        .map((article) => article.slug),
+    };
+  }
   const related = relatedOverride
     ? relatedOverride.slugs
         .map((relatedSlug) =>
@@ -323,10 +320,7 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
           author: content.author,
           reviewedBy: content.reviewedBy,
           publishedAt: content.publishedAt,
-          articleSection:
-            KB_CATEGORY_NAMES[
-              category as keyof typeof KB_CATEGORY_NAMES
-            ] || "Stainless Steel Guide",
+          articleSection: sectionLabel,
         }),
         ...(slug === "is-304-stainless-steel-magnetic"
           ? [{
@@ -345,12 +339,7 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
       ]}
       breadcrumbs={[
         { label: "Stainless Steel Guides", href: "/resources/stainless-steel-guides" },
-        {
-          label:
-            KB_CATEGORY_NAMES[
-              category as keyof typeof KB_CATEGORY_NAMES
-            ] || "Article",
-        },
+        { label: sectionLabel },
       ]}
       relatedItems={useCleanGuideArticle ? enrichedRelated.slice(0, 2) : related}
       relatedTitle={

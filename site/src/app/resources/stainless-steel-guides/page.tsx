@@ -7,6 +7,8 @@ import { getContentList, type ContentItem } from "@/lib/content";
 import {
   allStainlessSteelGuidesCategory,
   featuredGuideSlugs,
+  getOrderedGuides,
+  STAINLESS_STEEL_GUIDES_PER_PAGE,
   stainlessSteelGuideCategorySections,
 } from "@/lib/stainless-steel-guide-groups";
 
@@ -61,16 +63,9 @@ function CategorySection({
 }
 
 export default function StainlessSteelGuidesPage() {
-  const articleSummaries = getContentList("blog").sort((articleA, articleB) =>
-    (articleB.publishedAt || "").localeCompare(articleA.publishedAt || "")
-  );
-  const articleBySlug = new Map(
-    articleSummaries.map((article) => [article.slug, article])
-  );
-  const featuredGuides = featuredGuideSlugs
-    .map((slug) => articleBySlug.get(slug))
-    .filter((article): article is ContentItem => Boolean(article));
-  const featuredGuidePreview = featuredGuides.slice(0, 5);
+  const articleSummaries = getContentList("blog");
+  const featuredGuidePreview = getOrderedGuides(articleSummaries, featuredGuideSlugs)
+    .slice(0, STAINLESS_STEEL_GUIDES_PER_PAGE);
 
   return (
     <main className="bg-cream-200 text-[#101010]">
@@ -116,11 +111,7 @@ export default function StainlessSteelGuidesPage() {
           <div className="mx-auto w-full max-w-[56rem] xl:col-start-2">
             <div className="space-y-12">
               {stainlessSteelGuideCategorySections.map((section) => {
-                const articles = section.articleSlugs
-                  .map((slug) => articleBySlug.get(slug))
-                  .filter((article): article is ContentItem =>
-                    Boolean(article)
-                  );
+                const articles = getOrderedGuides(articleSummaries, section.articleSlugs);
 
                 return (
                   <CategorySection

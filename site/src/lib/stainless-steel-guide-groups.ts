@@ -41,7 +41,7 @@ export const stainlessSteelGuideCategorySections = [
   {
     id: "standards-buying",
     href: "/resources/stainless-steel-guides/standards-buying",
-    navLabel: "Standards & Buying Guides",
+    navLabel: "Standards, Inspection & Buying Guides",
     buttonLabel: "Buying Guides",
     label: "Standards, Inspection & Buying Guides",
     eyebrow: "Proof before purchase and release",
@@ -49,6 +49,7 @@ export const stainlessSteelGuideCategorySections = [
     description:
       "Review standards, tolerances, MTCs, inspection routes, export documents, supplier checks, and buying controls before an order is released.",
     articleSlugs: [
+      "brazil-hot-rolled-stainless-steel-anti-dumping",
       "choose-stainless-steel-supplier-china",
       "food-grade-stainless-steel-certified-or-labeled",
       "how-to-read-mill-test-certificate",
@@ -56,6 +57,23 @@ export const stainlessSteelGuideCategorySections = [
     ],
   },
 ] as const;
+
+export function getGuideSectionForArticle(slug: string) {
+  return stainlessSteelGuideCategorySections.find((section) =>
+    section.articleSlugs.some((item) => item === slug)
+  );
+}
+
+export function getOrderedGuides<T extends { slug: string; publishedAt?: string }>(
+  articles: T[],
+  slugs: readonly string[]
+) {
+  const bySlug = new Map(articles.map((article) => [article.slug, article]));
+  return slugs
+    .map((slug) => bySlug.get(slug))
+    .filter((article): article is T => Boolean(article))
+    .sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""));
+}
 
 export const featuredGuideSlugs = stainlessSteelGuideCategorySections.flatMap(
   (section) => section.articleSlugs

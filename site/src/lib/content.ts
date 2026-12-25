@@ -270,6 +270,10 @@ export async function renderMarkdownToHtml(markdown: string): Promise<string> {
   renderedHtml = applyTableHtmlTransforms(renderedHtml);
   renderedHtml = applyYouTubeHtmlTransforms(renderedHtml);
   renderedHtml = applyLocalVideoHtmlTransforms(renderedHtml);
+  renderedHtml = renderedHtml.replace(
+    /<a href="(\/downloads\/[a-z0-9/-]+\.pdf)">(?=Download )/g,
+    '<a href="$1" download>'
+  );
 
   return renderedHtml;
 }

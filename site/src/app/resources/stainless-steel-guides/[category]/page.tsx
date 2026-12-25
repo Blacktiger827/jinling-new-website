@@ -4,6 +4,7 @@ import { getContentList } from "@/lib/content";
 import {
   allStainlessSteelGuidesCategory,
   getStainlessSteelGuidePageCategoryById,
+  getOrderedGuides,
   STAINLESS_STEEL_GUIDES_PER_PAGE,
   stainlessSteelGuideCategorySections,
 } from "@/lib/stainless-steel-guide-groups";
@@ -14,20 +15,6 @@ import type { Metadata } from "next";
 
 interface Props {
   params: Promise<{ category: string }>;
-}
-
-type GuideArticle = ReturnType<typeof getContentList>[number];
-
-function getArticlesBySlugOrder(
-  articles: GuideArticle[],
-  slugs: readonly string[]
-) {
-  return slugs
-    .map((slug) => articles.find((article) => article.slug === slug))
-    .filter((article): article is GuideArticle => Boolean(article))
-    .sort((articleA, articleB) =>
-      (articleB.publishedAt || "").localeCompare(articleA.publishedAt || "")
-    );
 }
 
 function PaginationNav({
@@ -116,13 +103,7 @@ export default async function StainlessSteelGuideCategoryPage({
   const current = getStainlessSteelGuidePageCategoryById(category);
   if (!current) notFound();
 
-  const articleSummaries = getContentList("blog").sort((articleA, articleB) =>
-    (articleB.publishedAt || "").localeCompare(articleA.publishedAt || "")
-  );
-  const allArticles = getArticlesBySlugOrder(
-    articleSummaries,
-    current.articleSlugs
-  );
+  const allArticles = getOrderedGuides(getContentList("blog"), current.articleSlugs);
   const totalPages = Math.ceil(allArticles.length / STAINLESS_STEEL_GUIDES_PER_PAGE);
   const articles = allArticles.slice(0, STAINLESS_STEEL_GUIDES_PER_PAGE);
 
