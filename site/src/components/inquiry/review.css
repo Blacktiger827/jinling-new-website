@@ -1,0 +1,35 @@
+.jr{background:#f4f2ed;color:#152331;padding:44px 5% 80px;min-height:84vh;font-size:15px;line-height:1.6}
+.jr-wrap{max-width:1160px;margin:auto}
+.jr header,.jr-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.jr h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.03em;font-weight:650}
+.jr small{font-size:11px;letter-spacing:.14em;font-weight:700;color:#526271}
+.jr-note{background:#fff9e2;border-left:4px solid #f6d044;padding:12px 17px;font-size:14px;margin:20px 0}
+.jr nav,.jr-filters{display:flex;flex-wrap:wrap;gap:10px}
+.jr nav{background:#14202a;gap:0;color:#fff}
+.jr button,.jr select{cursor:pointer}
+.jr nav button{padding:15px 22px;font-weight:500;color:#e5e7e9}
+.jr nav button[aria-pressed=true],.jr-filters button[aria-pressed=true]{background:#f6d044;color:#111820;font-weight:600}
+.jr-head{margin:28px 0 16px}
+.jr h2{font-size:24px;font-weight:650}
+.jr h3{font-size:18px;font-weight:650;overflow-wrap:anywhere}
+.jr-head button,.jr select,.jr input,.jr-filters button{background:white;border:1px solid #cbd1d4;padding:8px 13px;min-height:42px;max-width:100%}
+.jr select{margin-right:6px}
+.jr input{min-width:0;flex:1 1 235px}
+.jr-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.jr-metrics div,.jr-start,.jr-table,.jr-empty{background:white;border:1px solid #e2e3e2}
+.jr-metrics div{padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#4f626e}
+.jr-metrics strong{display:block;font-size:36px;font-weight:600;color:#14202a}
+.jr-start{padding:24px;margin:20px 0;overflow-wrap:anywhere}
+.jr-start p,.jr-empty{margin:10px 0 18px;color:#516370}
+.jr-empty{padding:26px;text-align:center}
+.jr-links{display:flex;flex-wrap:wrap;gap:6px 16px}
+.jr-links a{font-size:14px;color:#175d73;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.jr-table{overflow:auto;margin-top:14px}
+.jr table{width:100%;font-size:14px;text-align:left;white-space:nowrap}
+.jr th,.jr td{padding:13px 18px;border-bottom:1px solid #e8eaec}
+.jr th{background:#e7ecee}
+.jr-filters{margin:18px 0}
+.jr-bar{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 32px;gap:12px;align-items:center;margin:14px 0}
+.jr-bar div{background:#f3f4f5}
+.jr-bar i{display:block;height:12px;background:#e8b92b}
+@media(max-width:680px){.jr{padding:24px 14px}.jr nav button{padding:10px;font-size:14px}.jr-metrics{grid-template-columns:repeat(2,1fr);gap:8px}.jr-metrics div,.jr-start{padding:15px}.jr-header h1{font-size:24px}}

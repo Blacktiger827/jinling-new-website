@@ -84,7 +84,7 @@ function SheetProductHero({
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link
+          <Link data-inquiry-request="" aria-haspopup="dialog"
             href="/contact#pricing-request"
             className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
           >
@@ -137,7 +137,7 @@ function BarProductHero({
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link
+          <Link data-inquiry-request="" aria-haspopup="dialog"
             href="/contact#pricing-request"
             className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
           >
@@ -175,7 +175,7 @@ function TubePipeProductHero() {
           Jinling Steel provides high-performance stainless steel tubes tailored for diverse industrial needs. Our range includes ornamental tubes with flawless mirror or satin finishes for architecture, hygienic/sanitary tubes (ASTM A270) for food and pharma precision, and heavy-duty industrial pipes (ASTM A312) for corrosion resistance. Sourced from top-tier mills and 100% inspected, our tubing ensures stable mechanical properties and superior surface integrity for global fabrication projects.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link
+          <Link data-inquiry-request="" aria-haspopup="dialog"
             href="/contact#pricing-request"
             className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
           >

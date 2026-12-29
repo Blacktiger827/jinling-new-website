@@ -164,7 +164,7 @@ function MirrorRebuildHero() {
             Looking for high-reflectivity 8K mirror finish stainless steel with zero defects? Jinling delivers premium mirror polished sheets with Ra &lt;= 0.03 um, glossiness &gt; 800 GU. Since 1997, trusted by 500+ global projects.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -205,7 +205,7 @@ function No4RebuildHero() {
             Jinling&apos;s No.4 finish features a consistent, directional grit aligned with NAAMM & ASTM A480 standards. We specialize in eliminating batch-to-batch grain deviation, a critical factor for architectural facades and appliance OEMs. By strictly controlling Surface Roughness (Ra) and abrasive pressure, we provide &quot;fabrication-ready&quot; panels that ensure a perfect visual match between your initial install and future restocks.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -252,7 +252,7 @@ function TwoBRebuildHero() {
             Our 2B finish is engineered for high-precision manufacturing, offering a smooth, silver-grey surface with superior flatness. Through precise skin-pass leveling, we eliminate internal stresses to prevent spring-back during complex bending or welding. Fully compliant with ASTM A480, it is the ideal substrate for fiber laser processing where dimensional stability is non-negotiable.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -299,7 +299,7 @@ function HairlineRebuildHero() {
             Jinling&apos;s Hairline (HL) finish features continuous, unidirectional &quot;long-grain&quot; textures designed for premium architectural aesthetics. Unlike broken-grit No.4, our HL process ensures zero visual deviation in parallelism across full 5-foot (1524mm) widths. It is the industry standard for luxury elevator cabins and facades where surface integrity and consistent light reflection are paramount.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -354,7 +354,7 @@ function BaRebuildHero() {
             Jinling supplies BA finish stainless steel with a bright, smooth, reflective surface produced by cold rolling and bright annealing in a controlled atmosphere. Designed for kitchen appliances, elevator interiors, decorative panels, and precision fabrication, our BA sheets and coils deliver stable flatness, clean surface integrity, consistent batch-to-batch gloss, protective film, and export-ready packing.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -1592,7 +1592,7 @@ function AfpRebuildHero() {
             Enhance your products with our advanced nano anti-fingerprint (AFP) coating. This hydrophobic surface treatment reduces fingerprint marks by 80%+ while maintaining the brilliant mirror reflectivity. Ideal for elevator cabins, kitchen appliances, and high-touch surfaces.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >

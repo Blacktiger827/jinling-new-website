@@ -2625,7 +2625,7 @@ function SurfaceFinishingHero() {
             Jinling Steel provides precision stainless steel surface finishing for sheet, coil, and custom processed materials. From 8K mirror finish, AFP anti-fingerprint coating, No.4 brushed, hairline, 2B, and BA finish, we help buyers match the right surface appearance, protection level, and fabrication route for architecture, elevators, kitchen equipment, appliances, and industrial projects.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >
@@ -2682,7 +2682,7 @@ function StandardCapabilityHero({
             {description}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link
+            <Link data-inquiry-request="" aria-haspopup="dialog"
               href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-[#f6d044] px-5 text-sm font-semibold text-[#111820] transition hover:bg-[#f2c820]"
             >

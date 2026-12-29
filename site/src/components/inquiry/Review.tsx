@@ -1,0 +1,100 @@
+"use client";
+import { useEffect, useState } from "react";
+import { config, idLabel, isAI, list, remove, statuses, update, type Inquiry, type Mode } from "./preview";
+import entries from "./entries.json";
+import "./review.css";
+
+const tabs=["数据总览","询盘明细","来源分析","隔离审核","数据导出"];
+const names=["待处理","有效","疑似重复","已重复","隔离中","垃圾"];
+function statusLabel(s:string){return names[statuses.indexOf(s)]||s}
+const channels=(r:Inquiry)=>[r.first.channel,r.current.channel];
+const aiRecord=(r:Inquiry)=>channels(r).some(isAI);
+const evidence=(r:Inquiry)=>aiRecord(r)?isAI(r.feedback)?"系统与自报均提到 AI":"系统识别 AI":isAI(r.feedback)?"仅自报 AI":"无明确 AI 依据";
+const dateText=(date:string)=>new Date(date).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false});
+function csv(rows:Inquiry[]){
+  const cells=[["测试编号","北京时间","状态","产品","姓名","邮箱","国家","公司","WhatsApp","需求","意图","入口","首次来源","提交时来源","客户自报","AI 依据","首访页","同意选项","附件数"],
+    ...rows.map(r=>[idLabel(r.id),dateText(r.date),statusLabel(r.status),r.product,r.name,r.email,r.country,r.company,r.whatsapp,r.message,r.intent,r.entry,...channels(r),r.feedback,evidence(r),r.first.page,r.consent,String(r.files.length)])];
+  const safe=(s:string)=>'"'+(/^[\s]*[=+@-]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+cells.map(x=>x.map(safe).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8;"}));
+  a.download="Jinling-Test-Inquiries.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+const productLink=(slug:string)=>"/"+(slug.startsWith("stainless-steel-")?slug.endsWith("-finish")?"surfaces":"products":"solutions/capabilities")+"/"+slug;
+export function Review(){
+  const [rows,setRows]=useState<Inquiry[]>([]);
+  const [mode,setMode]=useState<Mode>();
+  const [tab,setTab]=useState(0);
+  const [search,setSearch]=useState("");
+  const [days,setDays]=useState(30);
+  const [time,setTime]=useState(0);
+  const [error,setError]=useState("");
+  const [detail,setDetail]=useState("");
+  const [source,setSource]=useState(0);
+  const [filter,setFilter]=useState("");
+  async function refresh(){
+    try{const c=await config();setMode(c.mode);setRows(await list(c.mode));setTime(Date.now());setError("")}
+    catch{setError("暂时无法读取测试记录，请重试。")}
+  }
+  useEffect(()=>{const timer=setTimeout(refresh,0);window.addEventListener("focus",refresh);
+    return ()=>{clearTimeout(timer);window.removeEventListener("focus",refresh)}},[]);
+  async function change(r:Inquiry,status:string){
+    if(!mode)return;
+    try{
+      if(status==="delete"){
+        if(!confirm("删除这笔测试询盘及关联测试附件？"))return;
+        await remove(mode,r.id);setDetail("");
+      }else await update(mode,r.id,{status});
+      await refresh();
+    }catch{setError("操作未完成，请刷新后核对。")}
+  }
+  const period=rows.filter(r=>Date.parse(r.date)>time-days*86400000);
+  const valid=period.filter(r=>r.status==="Valid");
+  const held=period.filter(r=>["Quarantined","Spam"].includes(r.status));
+  const normal=period.filter(r=>!held.includes(r)&&r.status!=="Duplicate");
+  const visible=(tab===3?held:period).filter(r=>(!filter||filter===r.status)&&
+    [r.name,r.email,r.country,r.company,r.product,idLabel(r.id)].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const item=rows.find(r=>r.id===detail);
+  const groups=new Map<string,number>();
+  for(const row of valid){
+    const key=[row.first.channel,row.current.channel,row.feedback||"未反馈",evidence(row)][source];
+    groups.set(key,(groups.get(key)||0)+1);
+  }
+  const formLink="/contact#pricing-request";
+  function changeTab(i:number){setTab(i);setDetail("");setSearch("");setFilter("")}
+  return <section className="jr" lang="zh-CN">
+    <div className="jr-wrap">
+    <header><div><small>JINLING  /  TEST WORKSPACE</small><h1>询盘测试中心</h1></div>
+      <a href={formLink} className="jl-yellow">测试提交 →</a></header>
+    <div className="jr-note">{mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，关闭后清除。附件只校验，不上传。":mode==="database"?"独立测试库 · 此处仅显示本次浏览器测试会话的记录。":"连接测试环境中…"} 请用虚构资料，测试不会发送邮件，不计入正式报表。</div>
+    <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</nav>
+    <div className="jr-head"><h2>{tabs[tab]}</h2><div><select aria-label="查看时段" value={days} onChange={e=>setDays(+e.target.value)}>{[7,30,90].map(d=><option value={d} key={d}>近 {d} 天</option>)}</select><button onClick={refresh}>刷新</button></div></div>
+    {error&&<div role="alert">{error}</div>}
+    {tab===0&&<>
+      <div className="jr-metrics">{[["新增询盘",normal.length],["已确认有效",valid.length],["有效询盘中有 AI 依据",valid.filter(r=>aiRecord(r)||isAI(r.feedback)).length],["待审核隔离",held.filter(r=>r.status==="Quarantined").length]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
+      <div className="jr-start"><h3>测试入口</h3><p>选一个页面，点击黄色 Request 按钮，核对自动带入的产品、填写需求并提交。保存后可回到这里核对记录和通知邮件样式。</p>
+        <div className="jr-links"><a href={formLink}>Contact Us ↗</a>{Object.entries(entries).map(([k,[name]])=><a key={k} href={productLink(k)}>{name} ↗</a>)}</div></div>
+      <h3>最近提交</h3></>}
+    {tab===2?<div className="jr-start"><h3>有效询盘来源</h3><p>在询盘明细中将记录标为有效后计入此处。首次和提交时来源分别统计，客户自报单列。Google 自然搜索可能包含 AI 搜索点击。</p>
+      <div className="jr-filters">{["首次来源","提交时来源","客户自报","AI 来源核对"].map((x,i)=><button key={x} onClick={()=>setSource(i)} aria-pressed={source===i}>{x}</button>)}</div>
+      {[...groups].sort((a,b)=>b[1]-a[1]).map(([key,value])=><div className="jr-bar" key={key}><span>{key}</span><div><i style={{width:100*value/valid.length+"%"}}/></div><strong>{value}</strong></div>)}
+      {!valid.length&&<p>当前时段尚未标记有效测试询盘。</p>}</div>:<>
+    {tab!==0&&<div className="jr-filters"><input type="search" placeholder="搜索编号、姓名、邮箱、产品或国家" value={search} onChange={e=>setSearch(e.target.value)} aria-label="搜索询盘"/>
+      <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="询盘状态"><option value="">全部状态</option>{statuses.filter(s=>tab!==3||["Quarantined","Spam"].includes(s)).map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>
+      {tab===4&&<button className="jl-yellow" disabled={!visible.length} onClick={()=>csv(visible)}>导出 {visible.length} 条 CSV</button>}</div>}
+    {tab===3&&<p>预览规则会隔离含四个或更多网址的测试留言。核对内容后可将记录恢复为待处理。</p>}
+    <div className="jr-table"><table><thead><tr><th>测试编号</th><th>客户 / 国家</th><th>产品</th><th>首次来源</th><th>附件</th><th>状态</th></tr></thead>
+    <tbody>{(tab===0?visible.slice(0,5):visible).map(r=><tr key={r.id}>
+      <td><button className="jl-text" onClick={()=>setDetail(r.id)}>{idLabel(r.id)}</button></td><td>{r.name} / {r.country}</td><td>{r.product||"—"}</td><td>{r.first.channel}</td><td>{r.files.filter(f=>f.received).length}/{r.files.length}</td><td>{statusLabel(r.status)}</td>
+    </tr>)}</tbody></table></div>
+    {!visible.length&&<p className="jr-empty">暂无符合条件的测试记录。</p>}
+    {item&&<div className="jr-start"><h3>{idLabel(item.id)} · {dateText(item.date)}</h3>
+      <div className="jr-filters"><select aria-label="修改处理状态" value={item.status} onChange={e=>change(item,e.target.value)}>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>
+        <button onClick={()=>change(item,"delete")}>删除测试记录</button><button onClick={()=>setDetail("")}>收起</button></div>
+      <small>内部通知预览 · 未发送</small>
+      <h3>[Website Inquiry] {item.product||item.intent} | {item.country} | {item.company||item.name}</h3>
+      <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
+      <p>{item.name} · {item.email} · {item.company} · {item.whatsapp}</p>
+      {item.files.map(f=><p key={f.name+f.size}>{f.name} · {f.received?mode==="browser"?"已本地校验":"已存入测试桶":"未收到"}</p>)}
+      <hr/><p>内部来源信息 · {item.entry} · {item.intent}</p>
+      <p>Cookie 选择 {item.consent}　首次 {item.first.channel} {item.first.page}　提交时 {item.current.channel}　客户自报 {item.feedback||"未回答"}　{evidence(item)}</p></div>}</>}
+    </div></section>;
+}

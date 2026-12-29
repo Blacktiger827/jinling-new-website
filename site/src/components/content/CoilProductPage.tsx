@@ -386,7 +386,7 @@ export function CoilProductPage({
             </p>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/contact#pricing-request" className="inline-flex min-h-11 items-center bg-brand-accent px-5 text-sm font-semibold text-brand-dark transition hover:bg-brand-accent-hover">
+            <Link data-inquiry-request="" aria-haspopup="dialog" href="/contact#pricing-request" className="inline-flex min-h-11 items-center bg-brand-accent px-5 text-sm font-semibold text-brand-dark transition hover:bg-brand-accent-hover">
               Request coil pricing
             </Link>
             <Link href="#coil-options" className="inline-flex min-h-11 items-center border border-white/20 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-brand-accent/60 hover:text-brand-accent">

@@ -39,7 +39,7 @@ export default function PrivacyPolicyPage() {
             www.jinlingmetals.com and from inquiries you choose to send us.
           </p>
           <p className="mt-6 text-sm text-white/65">
-            Last updated: <time dateTime="2026-11-10">10 November 2026</time>
+            Last updated: <time dateTime="2026-12-29">29 December 2026</time>
           </p>
         </div>
       </section>
@@ -69,18 +69,29 @@ export default function PrivacyPolicyPage() {
                 business communication.
               </p>
               <p className={paragraphClass}>
-                Our contact form prepares an email draft in your email
-                application. Completing the form does not submit an inquiry to a
-                website server; you review and send the message through your email
-                service. That service handles the message under its own privacy
-                terms.
+                Our inquiry form collects your name, email, country or region and message.
+                You may also include a company, product, WhatsApp number and files.
+                We use these details to review your request, respond and prevent abuse.
+                Contact us below to request access, correction or deletion.
+              </p>
+              <p className={paragraphClass}>
+                This preview is separate from our sales inbox. Use fictional data only.
+                A browser test stays in the current tab. In a connected test environment,
+                test submissions go to an isolated database and files to private storage.
+                The review panel shows your own test submissions and lets you remove them.
+              </p>
+              <p className={paragraphClass}>
+                You can tell us how you heard about Jinling after submitting. This is optional.
+                With your permission, we also record the first page and referral channel
+                we can identify and the channel on your current visit. We keep your feedback
+                separate from these records. A missing source does not prevent submission.
               </p>
             </section>
 
             <section id="google-analytics" className={sectionClass}>
               <h2 className={headingClass}>Google Analytics and its cookies</h2>
               <p className={paragraphClass}>
-                We use Google Analytics 4 to understand website traffic, page
+                If you accept optional cookies, we use Google Analytics 4 to understand website traffic, page
                 visits, and engagement so we can improve our content and website.
                 Google receives usage information such as the pages visited,
                 session statistics, approximate location, and browser and device
@@ -115,7 +126,7 @@ export default function PrivacyPolicyPage() {
             <section id="microsoft-clarity" className={sectionClass}>
               <h2 className={headingClass}>Microsoft Clarity in no-cookie mode</h2>
               <p className={paragraphClass}>
-                We use Microsoft Clarity to understand how visitors interact with
+                If you accept optional cookies, we use Microsoft Clarity to understand how visitors interact with
                 our pages through behavioral measurements, heatmaps, and limited
                 session replays. This can include clicks, scrolling, mouse
                 movements, and how a page is displayed. We use these insights to
@@ -159,6 +170,11 @@ export default function PrivacyPolicyPage() {
 
             <section id="your-choices" className={sectionClass}>
               <h2 className={headingClass}>Your browser and service choices</h2>
+              <p className={paragraphClass}>
+                Choose Essential only to use the form without optional analytics. We still
+                use necessary storage for your choice, security and submission recovery.
+                Change your <a className={linkClass} href="#cookie-settings">cookie settings</a> at any time.
+              </p>
               <p className={paragraphClass}>
                 You can use your browser settings to review, delete, or block
                 cookies. Blocking cookies alone may not stop all analytics data
