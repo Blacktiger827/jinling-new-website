@@ -108,6 +108,31 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     }catch{setFileError("This file could not be read. Choose it again.")}
     finally{lock.current=false;setProgress("")}
   }
+  const awaitingMail=receipt?.mail==="sending" || (receipt?.mail==="waiting" && !missing);
+  useEffect(()=>{
+    if(!receipt || !awaitingMail || mode!=="database")return;
+    let cancelled=false;
+    let timer:ReturnType<typeof setTimeout>;
+    const id=receipt.id;
+    async function refreshMail(tries:number){
+      if(cancelled)return;
+      try{
+        const row=(await list("database")).find(r=>r.id===id);
+        if(cancelled)return;
+        if(row && row.mail!=="waiting" && row.mail!=="sending"){
+          setReceipt(row);
+          settings=undefined;
+          void getSettings().then(setOptions).catch(()=>{});
+          return;
+        }
+      }catch{ /* The inquiry is safe. Keep checking the notification separately. */ }
+      if(cancelled)return;
+      if(tries<13)timer=setTimeout(()=>void refreshMail(tries+1),2300);
+      else setReceipt(r=>r?.id===id?{...r,mail:"check"}:r);
+    }
+    timer=setTimeout(()=>void refreshMail(0),900);
+    return ()=>{cancelled=true;clearTimeout(timer)};
+  },[receipt,awaitingMail,mode]);
   async function sendFiles(row:Inquiry,settings:Config){
     if(row.status==="Quarantined")return;
     const next={...row,files:row.files.map(f=>({...f}))};
@@ -172,7 +197,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
           intent,entry:entry+" · "+path,files:files.map(({name,size})=>({name,size,received:false})),
           ...attribution(),feedback:"",status:"New"};
       }
-      const row=await submit(opts.mode,pending.current,token);
+      const row=await submit(opts.mode,pending.current,token,opts.mailReady===true);
       await accept(row,opts);
     }catch{
       setToken("");setChallenge(c=>c+1);
@@ -191,7 +216,9 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   }
   if(receipt && options)return <div tabIndex={-1} ref={message} className="jl-receipt">
     <span className="jl-tick">✓</span><h2>Test inquiry saved</h2>
-    <p>{idLabel(receipt.id)} · {mode==="browser"?"This tab only":"Test database"} · No email sent</p>
+    <p>{idLabel(receipt.id)} · {mode==="browser"?"This tab only":"Test database"} · {receipt.mail==="accepted"?"Notification accepted by Cloudflare for "+email:
+      receipt.mail==="check"||receipt.mail==="failed"?"Check notification status in the test dashboard. Do not resubmit.":
+      awaitingMail?"Sending one test notification to "+email+"…":receipt.mail==="waiting"?"Waiting for all attachments. No email sent yet.":"No email sent"}</p>
     {receipt.files.map(f=><p key={f.name+f.size}>{f.name} · {f.received?(mode==="browser"?"Checked locally":"Uploaded"):"Not uploaded"}</p>)}
     {missing&&!busy&&<><button className="jl-text" disabled={busy} onClick={async()=>{try{await sendFiles(receipt,options)}finally{setProgress("")}}}>Retry upload</button><p>For a live inquiry, send missing files to {email} with your reference.</p></>}
     <p role="status">{progress}</p>
@@ -225,7 +252,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     </div>
     {options?.sitekey&&active&&<Challenge key={challenge} sitekey={options.sitekey} onToken={setToken}/>}
     {options?.locked?<p className="jl-error"><a className="jl-text" href="/inquiry-preview">连接云端测试库 / Unlock test workspace →</a></p>:
-    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected.":mode==="database"?"Isolated test storage.":""} No email sent. <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
+    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
     {problem&&<aside className="jl-error" role="alert">{problem}
       <div>{pending.current&&<button className="jl-text" type="button" onClick={checkReceipt}>Check status</button>}
       <button type="button" className="jl-text" onClick={copy}>{copied?"Copied":"Copy inquiry"}</button> <a className="jl-text" href={"mailto:"+email}>{email}</a></div></aside>}

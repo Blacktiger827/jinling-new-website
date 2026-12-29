@@ -1,4 +1,4 @@
-// Test-only Pages endpoint. No access to production bindings, email or other testers' data.
+// Preview only. The optional mail service is private and restricted to one complete new test.
 const pathPrefix = "/api/inquiry-preview";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const previewHost = /^(localhost|127\.0\.0\.1|[a-z0-9-]+\.jinling-new-website\.pages\.dev)$/;
@@ -25,7 +25,7 @@ function valid(row) {
       && Number.isSafeInteger(f.size) && f.size>0)) return false;
   return row.files.reduce((n,f)=>n+f.size,0)<=fileLimit;
 }
-async function inquiryAPI(request,env,url) {
+async function inquiryAPI(request,env,url,ctx) {
   const {method}=request;
   if(!previewHost.test(url.hostname) || request.headers.get("X-Jinling-Preview")!=="1" ||
     (method!=="GET" && request.headers.get("origin")!==url.origin)) return fail(403);
@@ -52,22 +52,46 @@ async function inquiryAPI(request,env,url) {
   }
   const authorized=lab && uuid.test(session||"") && !!await db.prepare("SELECT 1 FROM preview_sessions WHERE session=? AND expires>?").bind(session,Date.now()).first();
   const configured=!!(db && (local || authorized));
+  const mailService=authorized && env.INQUIRY_MAIL_LAB;
+  async function mailAvailable(){
+    if(!mailService)return false;
+    try {
+      const check=await mailService.fetch("https://inquiry-mail.internal/ready");
+      return check.ok && (await check.json()).state==="ready";
+    }catch{return false}
+  }
   if(id==="config" && method==="GET"){
     const headers=local && configured && !uuid.test(session||"")?cookie(crypto.randomUUID()):{};
     return answer({mode:configured?"database":"browser",locked:lab&&!authorized,cloud:!!authorized,
       whatsapp:/^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
-      sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
+      mailReady:await mailAvailable(),sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
   }
   if (!configured || !uuid.test(session||"") || (id && !uuid.test(id))) return fail(403);
   if (method!=="PUT" && Number(request.headers.get("content-length"))>40000) return fail(413);
-  const rows=async()=> (await db.prepare("SELECT data FROM preview_inquiries WHERE owner=? ORDER BY created DESC LIMIT 100").bind(session).all()).results.map(r=>JSON.parse(r.data));
+  const select="SELECT i.data, o.state FROM preview_inquiries i LEFT JOIN preview_outbox o USING(owner,id) WHERE i.owner=?";
+  const unpack=r=>({...JSON.parse(r.data),mail:r.state||"simulation"});
+  const rows=async()=> (await db.prepare(select+" ORDER BY i.created DESC LIMIT 100").bind(session).all()).results.map(unpack);
   const read=async key=>{
-    const r=await db.prepare("SELECT data FROM preview_inquiries WHERE owner=? AND id=?").bind(session,key).first();
-    return r?JSON.parse(r.data):null;
+    const r=await db.prepare(select+" AND i.id=?").bind(session,key).first();
+    return r?unpack(r):null;
   };
+  async function notify(key) {
+    const latest=await read(key);
+    if(!mailService || latest?.mail!=="waiting" || latest.status!=="New" || !latest.files.length ||
+       !latest.files.every(f=>f.received))return;
+    try {
+      const response=await mailService.fetch("https://inquiry-mail.internal/notify",{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({owner:session,id:key})
+      });
+      if(!response.ok)throw Error("Mail service unavailable");
+      await response.json();
+    }catch{
+      await db.prepare("UPDATE preview_outbox SET state='check' WHERE owner=? AND id=? AND state IN ('waiting','sending')").bind(session,key).run();
+    }
+  }
   if (!id && method==="GET") return answer(await rows());
   if (!id && method==="POST"){
-    const {row,token}=await request.json();
+    const {row,token,mailTest}=await request.json();
     if(!valid(row))return fail(400);
     const previous=await read(row.id);
     if(previous)return answer(previous);
@@ -94,10 +118,10 @@ async function inquiryAPI(request,env,url) {
       consent:row.consent,feedback:"",files:row.files.map(f=>({name:f.name,size:f.size,received:false})),
       status:(row.message.match(/https?:\/\//gi)||[]).length>3?"Quarantined":duplicate?"Possible duplicate":"New"
     };
-    // A simulated outbox is committed with the test row. It has no delivery consumer.
+    const mail=mailTest===true && record.status==="New" && record.files.length && await mailAvailable()?"waiting":"simulation";
     await db.batch([
       db.prepare("INSERT OR IGNORE INTO preview_inquiries(owner,id,created,data) VALUES(?,?,?,?)").bind(session,row.id,Date.now(),JSON.stringify(record)),
-      db.prepare("INSERT OR IGNORE INTO preview_outbox(owner,id,state) VALUES(?,?,'simulation')").bind(session,row.id)
+      db.prepare("INSERT OR IGNORE INTO preview_outbox(owner,id,state) VALUES(?,?,?)").bind(session,row.id,mail)
     ]);
     return answer(await read(row.id));
   }
@@ -121,6 +145,8 @@ async function inquiryAPI(request,env,url) {
     statements.push(db.prepare("UPDATE preview_inquiries SET data=json_set(data,?,json('true')) WHERE owner=? AND id=?")
       .bind("$.files["+index+"].received",session,id));
     await db.batch(statements);
+    // The last attachment triggers delivery even if the browser closes during the response.
+    if(mailService && record.mail==="waiting") ctx.waitUntil(notify(id));
     return answer({ok:true});
   }
   if(method==="GET" && action==="files" && /^[012]$/.test(index) && record.files[index]?.received){
@@ -170,10 +196,10 @@ function shouldRedirectMissingPage(request, url) {
 }
 
 const worker = {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith(pathPrefix)) {
-      try { return await inquiryAPI(request,env,url); }
+      try { return await inquiryAPI(request,env,url,ctx); }
       catch { return fail(503); }
     }
     if (url.hostname === "jinlingmetals.com") {

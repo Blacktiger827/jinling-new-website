@@ -1,6 +1,8 @@
 export type Mode = "browser" | "database";
 export type Source = { channel: string; page: string };
+export type MailState = "waiting"|"simulation"|"sending"|"accepted"|"failed"|"check";
 export type Inquiry = {
+  mail?: MailState;
   id: string; date: string; name: string; email: string; company: string; country: string;
   whatsapp: string; product: string; message: string; intent: string; entry: string;
   files: {name: string; size: number; received: boolean}[];
@@ -91,7 +93,7 @@ export async function downloadAttachment(id:string,index:number,name:string) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
-export type Config = {mode:Mode; locked:boolean; cloud:boolean; whatsapp:string; sitekey:string};
+export type Config = {mode:Mode; locked:boolean; cloud:boolean; mailReady?:boolean; whatsapp:string; sitekey:string};
 export async function config():Promise<Config> {
   const c = await call("/config");
   if(c.mode!=="database" && c.mode!=="browser") throw Error("Invalid preview");
@@ -103,8 +105,8 @@ function save(rows:Inquiry[]) {sessionStorage.setItem(dataKey,JSON.stringify(row
 export async function list(mode:Mode):Promise<Inquiry[]> {
   return mode==="browser"?records():call("");
 }
-export async function submit(mode:Mode,row:Inquiry,token:string):Promise<Inquiry> {
-  if(mode==="database") return call("","POST",JSON.stringify({row,token}));
+export async function submit(mode:Mode,row:Inquiry,token:string,mailTest=false):Promise<Inquiry> {
+  if(mode==="database") return call("","POST",JSON.stringify({row,token,mailTest}));
   const rows=records(), old=rows.find(x=>x.id===row.id);
   if(old)return old;
   if(rows.some(x=>x.email.toLowerCase()===row.email.toLowerCase() && x.product===row.product &&

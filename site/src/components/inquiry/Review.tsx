@@ -8,6 +8,14 @@ import "./review.css";
 const tabs=["数据总览","询盘明细","来源分析","隔离审核","数据导出"];
 const names=["待处理","有效","疑似重复","已重复","隔离中","垃圾"];
 function statusLabel(s:string){return names[statuses.indexOf(s)]||s}
+function mailStatus(r:Inquiry){
+  if(r.mail==="accepted")return "Cloudflare 已接收发信请求，请到 info 邮箱核对";
+  if(r.mail==="sending")return "通知发送中，请稍后刷新";
+  if(r.mail==="waiting")return r.files.every(f=>f.received)?"附件已齐，等待发信结果":"等待附件传完，尚未发信";
+  if(r.mail==="failed")return "邮件准备失败，询盘已保存";
+  if(r.mail==="check")return "发信结果待核实，请勿重复提交";
+  return "仅保存记录，未发信";
+}
 const channels=(r:Inquiry)=>[r.first.channel,r.current.channel];
 const aiRecord=(r:Inquiry)=>channels(r).some(isAI);
 const evidence=(r:Inquiry)=>aiRecord(r)?isAI(r.feedback)?"系统与自报均提到 AI":"系统识别 AI":isAI(r.feedback)?"仅自报 AI":"无明确 AI 依据";
@@ -25,6 +33,7 @@ export function Review(){
   const [mode,setMode]=useState<Mode>();
   const [locked,setLocked]=useState(false);
   const [cloud,setCloud]=useState(false);
+  const [mailReady,setMailReady]=useState(false);
   const [connecting,setConnecting]=useState(false);
   const [tab,setTab]=useState(0);
   const [search,setSearch]=useState("");
@@ -35,7 +44,7 @@ export function Review(){
   const [source,setSource]=useState(0);
   const [filter,setFilter]=useState("");
   async function refresh(){
-    try{const c=await config();setMode(c.mode);setLocked(c.locked);setCloud(c.cloud);setRows(await list(c.mode));setTime(Date.now());setError("")}
+    try{const c=await config();setMode(c.mode);setLocked(c.locked);setCloud(c.cloud);setMailReady(!!c.mailReady);setRows(await list(c.mode));setTime(Date.now());setError("")}
     catch{setError("暂时无法读取测试记录，请重试。")}
   }
   useEffect(()=>{const timer=setTimeout(refresh,0);window.addEventListener("focus",refresh);
@@ -86,7 +95,9 @@ export function Review(){
       <button className="jl-yellow" disabled={connecting}>{connecting?"正在连接…":"连接测试库"}</button></div>
       {error&&<p role="alert">{error}</p>}
     </form>}
-    <div className="jr-note">{cloud?"云端 D1 测试库已连接 · 仅本浏览器授权会话可见。附件短期保存在测试库，可在明细中下载核对。发信已关闭。":mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，关闭后清除。附件只校验，不上传。":mode==="database"?"独立测试库 · 此处仅显示本次浏览器测试会话的记录。":"连接测试环境中…"} 请用虚构资料，测试不会发送邮件，不计入正式报表。</div>
+    <div className="jr-note">{cloud?"云端 D1 测试库已连接 · 仅本浏览器授权会话可见。":locked?"请先连接测试库。":mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，附件只校验，不上传。":mode==="database"?"独立测试库 · 仅本次会话可见。":"连接测试环境中…"}
+      {cloud&&mailReady?<><strong> 单次邮件联调已开启</strong> · 下一笔通过验证的正常询盘在附件全部上传后将自动通知 info@jinlingsteel.com。无附件或隔离的询盘不会发信。</>:cloud?" 当前没有可用的发信次数，已提交的通知状态请查看明细。":""}
+      {" "}仅使用虚构资料及无敏感内容的附件，不计入正式报表。</div>
     <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</nav>
     <div className="jr-head"><h2>{tabs[tab]}</h2><div><select aria-label="查看时段" value={days} onChange={e=>setDays(+e.target.value)}>{[7,30,90].map(d=><option value={d} key={d}>近 {d} 天</option>)}</select><button onClick={refresh}>刷新</button></div></div>
     {error&&!locked&&<div role="alert">{error}</div>}
@@ -105,17 +116,18 @@ export function Review(){
     {tab===3&&<p>预览规则会隔离含四个或更多网址的测试留言。核对内容后可将记录恢复为待处理。</p>}
     <div className="jr-table"><table><thead><tr><th>测试编号</th><th>客户 / 国家</th><th>产品</th><th>首次来源</th><th>附件</th><th>状态</th></tr></thead>
     <tbody>{(tab===0?visible.slice(0,5):visible).map(r=><tr key={r.id}>
-      <td><button className="jl-text" onClick={()=>setDetail(r.id)}>{idLabel(r.id)}</button></td><td>{r.name} / {r.country}</td><td>{r.product||"—"}</td><td>{r.first.channel}</td><td>{r.files.filter(f=>f.received).length}/{r.files.length}</td><td>{statusLabel(r.status)}</td>
+      <td><button className="jl-text" onClick={()=>{setDetail(r.id);requestAnimationFrame(()=>document.getElementById("inquiry-detail")?.scrollIntoView({block:"center"}))}}>{idLabel(r.id)}</button></td><td>{r.name} / {r.country}</td><td>{r.product||"—"}</td><td>{r.first.channel}</td><td>{r.files.filter(f=>f.received).length}/{r.files.length}</td><td>{statusLabel(r.status)}</td>
     </tr>)}</tbody></table></div>
     {!visible.length&&<p className="jr-empty">暂无符合条件的测试记录。</p>}
-    {item&&<div className="jr-start"><h3>{idLabel(item.id)} · {dateText(item.date)}</h3>
+    {item&&<div className="jr-start" id="inquiry-detail"><h3>{idLabel(item.id)} · {dateText(item.date)}</h3>
       <div className="jr-filters"><select aria-label="修改处理状态" value={item.status} onChange={e=>change(item,e.target.value)}>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>
         <button onClick={()=>change(item,"delete")}>删除测试记录</button><button onClick={()=>setDetail("")}>收起</button></div>
-      <small>内部通知预览 · 发信关闭 · 未发送</small>
+      <small>邮件通知 · {mailStatus(item)}</small>
       <h3>{mailSubject(item)}</h3>
       {mode==="database"&&!["Quarantined","Spam"].includes(item.status)&&<button type="button" className="jl-text" onClick={()=>saveSample(item).catch(()=>setError("邮件样稿生成失败，请核对附件是否可读。"))}>下载邮件样稿（含已收到的附件，不发信）</button>}
       <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
       <p>{item.name} · {item.email} · {item.company} · {item.whatsapp}</p>
+      <p>国家 / 地区 · {item.country}　产品 · {item.product||"未填写"}　附件 · {item.files.filter(f=>f.received).length}/{item.files.length}</p>
       {item.files.map((f,i)=><p key={f.name+f.size}>{f.name} · {f.size.toLocaleString()} B · {f.received?mode==="browser"?"已本地校验":"已保存到测试库":"未收到"}
         {f.received&&mode==="database"&&!["Spam","Quarantined"].includes(item.status)&&
           <button type="button" className="jl-text" onClick={()=>downloadAttachment(item.id,i,f.name).catch(()=>setError("无法读取测试附件，请刷新后重试。"))}>下载核对</button>}</p>)}

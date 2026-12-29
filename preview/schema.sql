@@ -17,3 +17,11 @@ CREATE TABLE IF NOT EXISTS preview_parts (
   PRIMARY KEY (owner,id,slot,part_no),
   FOREIGN KEY (owner,id) REFERENCES preview_inquiries(owner,id) ON DELETE CASCADE
 );
+
+
+-- One non-reusable allowance for the private preview service. No user content.
+CREATE TABLE IF NOT EXISTS preview_mail_run (
+  slot INTEGER PRIMARY KEY CHECK(slot = 1),
+  opened INTEGER NOT NULL, expires INTEGER NOT NULL,
+  state TEXT NOT NULL, inquiry TEXT, claimed INTEGER, message_id TEXT
+);

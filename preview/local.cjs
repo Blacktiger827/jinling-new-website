@@ -3,7 +3,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const base=path.resolve(__dirname,"..");
 const isolated=process.argv.includes("--browser");
-const port=isolated?8795:8797;
+const port=Number(process.env.JL_PORT)||(isolated?8795:8797);
 const mf=new Miniflare({
   host:"127.0.0.1",port,workers:[{name:"inquiry", modules:true,scriptPath:path.join(base,"site/public/_worker.js"),
   compatibilityDate:"2025-02-01",
