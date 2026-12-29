@@ -73,7 +73,11 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   const message=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!active)return;
-    getSettings().then(setOptions).catch(()=>setProblem("The form is temporarily unavailable. Your details are still here."));
+    const load=()=>getSettings().then(setOptions).catch(()=>setProblem("The form is temporarily unavailable. Your details are still here."));
+    void load();
+    function refresh(){settings=undefined;void load()}
+    window.addEventListener("pageshow",refresh);
+    return ()=>window.removeEventListener("pageshow",refresh);
   },[active]);
   useEffect(()=>{
     if(!inline)return;
@@ -160,6 +164,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     lock.current=true;setProgress("Sending…");setProblem("");
     try{
       const opts=options||await getSettings();setOptions(opts);
+      if(opts.locked){setProblem("Please unlock the test database in the review panel before submitting.");return}
       if(opts.sitekey&&!token){setProblem("Please complete the security check and try again.");return}
       if(!pending.current){
         pending.current={id:crypto.randomUUID(),date:new Date().toISOString(),name:v("name"),email:v("email"),
@@ -219,11 +224,12 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
       {fileError&&<p role="alert">{fileError} Files that weren’t added will not be sent.</p>}
     </div>
     {options?.sitekey&&active&&<Challenge key={challenge} sitekey={options.sitekey} onToken={setToken}/>}
-    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":mode==="database"?"Isolated test storage.":""} No email sent. <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>
+    {options?.locked?<p className="jl-error"><a className="jl-text" href="/inquiry-preview">连接云端测试库 / Unlock test workspace →</a></p>:
+    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected.":mode==="database"?"Isolated test storage.":""} No email sent. <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
     {problem&&<aside className="jl-error" role="alert">{problem}
       <div>{pending.current&&<button className="jl-text" type="button" onClick={checkReceipt}>Check status</button>}
       <button type="button" className="jl-text" onClick={copy}>{copied?"Copied":"Copy inquiry"}</button> <a className="jl-text" href={"mailto:"+email}>{email}</a></div></aside>}
-    <button className="jl-yellow jl-send" type="submit" disabled={busy}>{progress||(problem?"Try Again":"Send Inquiry")} <span aria-hidden="true">→</span></button>
+    <button className="jl-yellow jl-send" type="submit" disabled={busy||options?.locked}>{progress||(problem?"Try Again":"Send Inquiry")} <span aria-hidden="true">→</span></button>
   </form>;
 }
 

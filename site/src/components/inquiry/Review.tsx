@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { config, idLabel, isAI, list, remove, statuses, update, type Inquiry, type Mode } from "./preview";
+import { config, downloadAttachment, unlock, idLabel, isAI, list, remove, statuses, update, type Inquiry, type Mode } from "./preview";
 import entries from "./entries.json";
+import { mailSubject, saveSample } from "./sample";
 import "./review.css";
 
 const tabs=["数据总览","询盘明细","来源分析","隔离审核","数据导出"];
@@ -22,6 +23,9 @@ const productLink=(slug:string)=>"/"+(slug.startsWith("stainless-steel-")?slug.e
 export function Review(){
   const [rows,setRows]=useState<Inquiry[]>([]);
   const [mode,setMode]=useState<Mode>();
+  const [locked,setLocked]=useState(false);
+  const [cloud,setCloud]=useState(false);
+  const [connecting,setConnecting]=useState(false);
   const [tab,setTab]=useState(0);
   const [search,setSearch]=useState("");
   const [days,setDays]=useState(30);
@@ -31,11 +35,22 @@ export function Review(){
   const [source,setSource]=useState(0);
   const [filter,setFilter]=useState("");
   async function refresh(){
-    try{const c=await config();setMode(c.mode);setRows(await list(c.mode));setTime(Date.now());setError("")}
+    try{const c=await config();setMode(c.mode);setLocked(c.locked);setCloud(c.cloud);setRows(await list(c.mode));setTime(Date.now());setError("")}
     catch{setError("暂时无法读取测试记录，请重试。")}
   }
   useEffect(()=>{const timer=setTimeout(refresh,0);window.addEventListener("focus",refresh);
     return ()=>{clearTimeout(timer);window.removeEventListener("focus",refresh)}},[]);
+  async function connect(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(connecting)return;
+    const key=String(new FormData(e.currentTarget).get("access")||"");
+    setConnecting(true);
+    try{
+      await unlock(key);
+      if(!(await config()).cloud) throw Error("Session unavailable");
+      location.reload();
+    }catch{setError("未连接，请核对测试码及浏览器 Cookie 设置。");setConnecting(false)}
+  }
   async function change(r:Inquiry,status:string){
     if(!mode)return;
     try{
@@ -64,10 +79,17 @@ export function Review(){
     <div className="jr-wrap">
     <header><div><small>JINLING  /  TEST WORKSPACE</small><h1>询盘测试中心</h1></div>
       <a href={formLink} className="jl-yellow">测试提交 →</a></header>
-    <div className="jr-note">{mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，关闭后清除。附件只校验，不上传。":mode==="database"?"独立测试库 · 此处仅显示本次浏览器测试会话的记录。":"连接测试环境中…"} 请用虚构资料，测试不会发送邮件，不计入正式报表。</div>
+    {locked&&<form className="jr-start" onSubmit={connect}>
+      <h3>连接金凌云端测试库</h3>
+      <p>输入本机保存的临时测试码，再从本页打开表单。授权在本浏览器有效 24 小时。仅使用虚构资料和无敏感内容的测试文件。</p>
+      <div className="jr-filters"><input name="access" type="password" autoComplete="off" placeholder="临时测试码" aria-label="临时测试码" maxLength={40} required/>
+      <button className="jl-yellow" disabled={connecting}>{connecting?"正在连接…":"连接测试库"}</button></div>
+      {error&&<p role="alert">{error}</p>}
+    </form>}
+    <div className="jr-note">{cloud?"云端 D1 测试库已连接 · 仅本浏览器授权会话可见。附件短期保存在测试库，可在明细中下载核对。发信已关闭。":mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，关闭后清除。附件只校验，不上传。":mode==="database"?"独立测试库 · 此处仅显示本次浏览器测试会话的记录。":"连接测试环境中…"} 请用虚构资料，测试不会发送邮件，不计入正式报表。</div>
     <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</nav>
     <div className="jr-head"><h2>{tabs[tab]}</h2><div><select aria-label="查看时段" value={days} onChange={e=>setDays(+e.target.value)}>{[7,30,90].map(d=><option value={d} key={d}>近 {d} 天</option>)}</select><button onClick={refresh}>刷新</button></div></div>
-    {error&&<div role="alert">{error}</div>}
+    {error&&!locked&&<div role="alert">{error}</div>}
     {tab===0&&<>
       <div className="jr-metrics">{[["新增询盘",normal.length],["已确认有效",valid.length],["有效询盘中有 AI 依据",valid.filter(r=>aiRecord(r)||isAI(r.feedback)).length],["待审核隔离",held.filter(r=>r.status==="Quarantined").length]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
       <div className="jr-start"><h3>测试入口</h3><p>选一个页面，点击黄色 Request 按钮，核对自动带入的产品、填写需求并提交。保存后可回到这里核对记录和通知邮件样式。</p>
@@ -89,11 +111,14 @@ export function Review(){
     {item&&<div className="jr-start"><h3>{idLabel(item.id)} · {dateText(item.date)}</h3>
       <div className="jr-filters"><select aria-label="修改处理状态" value={item.status} onChange={e=>change(item,e.target.value)}>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>
         <button onClick={()=>change(item,"delete")}>删除测试记录</button><button onClick={()=>setDetail("")}>收起</button></div>
-      <small>内部通知预览 · 未发送</small>
-      <h3>[Website Inquiry] {item.product||item.intent} | {item.country} | {item.company||item.name}</h3>
+      <small>内部通知预览 · 发信关闭 · 未发送</small>
+      <h3>{mailSubject(item)}</h3>
+      {mode==="database"&&!["Quarantined","Spam"].includes(item.status)&&<button type="button" className="jl-text" onClick={()=>saveSample(item).catch(()=>setError("邮件样稿生成失败，请核对附件是否可读。"))}>下载邮件样稿（含已收到的附件，不发信）</button>}
       <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
       <p>{item.name} · {item.email} · {item.company} · {item.whatsapp}</p>
-      {item.files.map(f=><p key={f.name+f.size}>{f.name} · {f.received?mode==="browser"?"已本地校验":"已存入测试桶":"未收到"}</p>)}
+      {item.files.map((f,i)=><p key={f.name+f.size}>{f.name} · {f.size.toLocaleString()} B · {f.received?mode==="browser"?"已本地校验":"已保存到测试库":"未收到"}
+        {f.received&&mode==="database"&&!["Spam","Quarantined"].includes(item.status)&&
+          <button type="button" className="jl-text" onClick={()=>downloadAttachment(item.id,i,f.name).catch(()=>setError("无法读取测试附件，请刷新后重试。"))}>下载核对</button>}</p>)}
       <hr/><p>内部来源信息 · {item.entry} · {item.intent}</p>
       <p>Cookie 选择 {item.consent}　首次 {item.first.channel} {item.first.page}　提交时 {item.current.channel}　客户自报 {item.feedback||"未回答"}　{evidence(item)}</p></div>}</>}
     </div></section>;

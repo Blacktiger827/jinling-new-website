@@ -8,3 +8,12 @@ CREATE TABLE IF NOT EXISTS preview_outbox (
   owner TEXT NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL,
   PRIMARY KEY (owner,id)
 );
+CREATE TABLE IF NOT EXISTS preview_sessions (
+  session TEXT PRIMARY KEY, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS preview_parts (
+  owner TEXT NOT NULL, id TEXT NOT NULL, slot INTEGER NOT NULL,
+  part_no INTEGER NOT NULL, payload BLOB NOT NULL,
+  PRIMARY KEY (owner,id,slot,part_no),
+  FOREIGN KEY (owner,id) REFERENCES preview_inquiries(owner,id) ON DELETE CASCADE
+);

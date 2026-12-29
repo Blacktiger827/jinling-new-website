@@ -76,7 +76,22 @@ async function call(path:string,method="GET",body?:string|File) {
   if(!result.ok) throw Error("Request unavailable");
   return result.json();
 }
-export type Config = {mode:Mode; whatsapp:string; sitekey:string};
+export async function unlock(key:string) {
+  return call("/unlock","POST",JSON.stringify({key:key.trim()}));
+}
+export function attachmentUrl(id:string,index:number) {
+  return endpoint+"/"+id+"/files/"+index;
+}
+export async function downloadAttachment(id:string,index:number,name:string) {
+  const response=await fetch(attachmentUrl(id,index),{headers:{"X-Jinling-Preview":"1"},cache:"no-store"});
+  if(!response.ok)throw Error("File unavailable");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(await response.blob());
+  a.download=name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+export type Config = {mode:Mode; locked:boolean; cloud:boolean; whatsapp:string; sitekey:string};
 export async function config():Promise<Config> {
   const c = await call("/config");
   if(c.mode!=="database" && c.mode!=="browser") throw Error("Invalid preview");

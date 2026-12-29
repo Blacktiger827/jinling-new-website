@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.JL_PLAYWRIGHT || "playwright");
 const assert=require('node:assert/strict');
-const base=process.argv[2]||'http://127.0.0.1:8796';
+const base=process.argv[2]||'http://127.0.0.1:8797';
 const entries=require('../site/src/components/inquiry/entries.json');
 const dir=process.env.JL_TMP||'../';
 (async()=>{
@@ -10,7 +10,7 @@ const ctx=await browser.newContext({viewport:{width:1420,height:950}});
 const p=await ctx.newPage();p.setDefaultTimeout(6500);
 p.on('pageerror',e=>console.log("PAGE",e.message.slice(0,200)));
 p.on('response',r=>{if(r.status()>=400&&r.url().includes('api/'))console.log("HTTP",r.status(),r.url())});
-const go=async route=>{let r=await p.goto(base+route,{waitUntil:'domcontentloaded'});assert.equal(r.status(),200);await p.waitForSelector('.jl-float,.jr');await p.waitForTimeout(200)};
+const go=async route=>{let r=await p.goto(base+route,{waitUntil:'domcontentloaded'});assert.equal(r.status(),200);await p.waitForSelector('.jl-float,.jr',{state:'attached'});await p.waitForTimeout(200)};
 const shot=async name=>p.screenshot({path:dir+name+'.png'});
 await go('/contact#pricing-request');
 await p.getByText("Essential only",{exact:true}).first().waitFor();
@@ -37,6 +37,16 @@ await d.getByText('Test inquiry saved').waitFor();await d.getByText(/test.pdf ·
 await d.getByText('ChatGPT',{exact:true}).click();await d.getByText('Submit Feedback').click();await d.getByText('Thank you for your feedback.').waitFor();
 await shot('jl-receipt');await d.getByText('Review test inquiry →').click();
 await p.locator('.jr-table button').first().click();await p.getByText(/客户自报 ChatGPT/).waitFor();
+if(await p.getByText(/下载邮件样稿/).count()){
+  const sample=p.waitForEvent('download');
+  await p.getByText(/下载邮件样稿/).click();
+  const eml=await sample;
+  const content=require("node:fs").readFileSync(await eml.path(),"utf8");
+  assert(content.includes("To: info@jinlingsteel.com"));
+  assert(content.includes("filename*=utf-8''test.pdf"));
+  assert(content.includes(Buffer.from('%PDF-1.4\n% Test only\n%%EOF').toString("base64")));
+  console.log("Offline MIME copy matches fixture");
+}
 await p.getByLabel('修改处理状态').selectOption('Valid');await p.waitForTimeout(250);
 await p.locator(".jr nav button").nth(2).click();await p.getByText('AI 来源核对',{exact:true}).click();
 await p.getByText('仅自报 AI',{exact:true}).waitFor();await shot('jl-review');

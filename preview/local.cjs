@@ -3,11 +3,11 @@ const fs=require("node:fs");
 const path=require("node:path");
 const base=path.resolve(__dirname,"..");
 const isolated=process.argv.includes("--browser");
-const port=isolated?8795:8796;
+const port=isolated?8795:8797;
 const mf=new Miniflare({
   host:"127.0.0.1",port,workers:[{name:"inquiry", modules:true,scriptPath:path.join(base,"site/public/_worker.js"),
   compatibilityDate:"2025-02-01",
-  ...(isolated?{}:{d1Databases:["INQUIRY_TEST_DB"],r2Buckets:["INQUIRY_TEST_FILES"]}),
+  ...(isolated?{}:{d1Databases:["INQUIRY_TEST_DB"]}),
   serviceBindings:{ASSETS:async request=>{
     const url=new URL(request.url);
     const rel=decodeURIComponent(url.pathname);

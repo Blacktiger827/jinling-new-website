@@ -12,14 +12,16 @@ function fileMatches(name,bytes) {
   if (/\.pdf$/i.test(name)) return starts(37,80,68,70,45);
   if (/\.png$/i.test(name)) return starts(137,80,78,71,13,10,26,10);
   if (/\.jpe?g$/i.test(name)) return starts(255,216,255);
-  return /\.xlsx$/i.test(name) && starts(80,75,3,4) && new TextDecoder().decode(bytes).includes("xl/workbook.xml");
+  if(!/\.xlsx$/i.test(name) || !starts(80,75,3,4))return false;
+  const tail=new TextDecoder().decode(bytes.subarray(Math.max(0,bytes.length-524288)));
+  return tail.includes("xl/workbook.xml") && !tail.toLowerCase().includes("vbaproject.bin");
 }
 function valid(row) {
   if (!row || !uuid.test(row.id) || !Array.isArray(row.files) || row.files.length>3) return false;
   const fields=["name","country","email","company","whatsapp","intent","product","entry","message","consent"];
   if (!fields.every(k=>typeof row[k]==="string" && row[k].length<=(k==="message"?5000:254))) return false;
   if (!row.name.trim() || !row.country.trim() || !row.message.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return false;
-  if (!row.files.every(f=>typeof f.name==="string" && f.name.length<=180 && /\.(?:pdf|png|jpe?g|xlsx)$/i.test(f.name)
+  if (!row.files.every(f=>typeof f.name==="string" && f.name.length<=180 && !/[\x00-\x1f\\/:*?"<>|]/.test(f.name) && /\.(?:pdf|png|jpe?g|xlsx)$/i.test(f.name)
       && Number.isSafeInteger(f.size) && f.size>0)) return false;
   return row.files.reduce((n,f)=>n+f.size,0)<=fileLimit;
 }
@@ -29,15 +31,32 @@ async function inquiryAPI(request,env,url) {
     (method!=="GET" && request.headers.get("origin")!==url.origin)) return fail(403);
   const parts=url.pathname.slice(pathPrefix.length).split("/").filter(Boolean);
   const [id,action,index]=parts;
-  const db=env.INQUIRY_TEST_DB, bucket=env.INQUIRY_TEST_FILES;
+  const db=env.INQUIRY_TEST_DB;
   const local=["localhost","127.0.0.1"].includes(url.hostname);
   const session=(request.headers.get("Cookie")||"").match(/(?:^|;\s*)jl_test=([a-f0-9-]+)/)?.[1];
-  const configured=!!(db && bucket && (local || (env.TEST_TURNSTILE_SECRET && env.TEST_TURNSTILE_SITEKEY)));
+  const onLab=url.hostname==="feature-inquiry-preview.jinling-new-website.pages.dev";
+  const lab=!!(onLab && db && env.INQUIRY_LAB_KEY && env.TEST_TURNSTILE_SECRET && env.TEST_TURNSTILE_SITEKEY);
+  const cookie=val=>({"Set-Cookie":"jl_test="+val+"; Max-Age=86400; Path=/api/inquiry-preview; HttpOnly; SameSite=Strict"+(local?"":"; Secure")});
+  if(id==="unlock" && method==="POST" && lab){
+    if (Number(request.headers.get("content-length")||500)>120)return fail(400);
+    const {key}=await request.json();
+    if(typeof key!=="string" || key!==env.INQUIRY_LAB_KEY)return fail(403);
+    const sid=crypto.randomUUID(), now=Date.now();
+    await db.batch([
+      db.prepare("DELETE FROM preview_sessions WHERE expires<?").bind(now),
+      db.prepare("DELETE FROM preview_outbox WHERE (owner,id) IN (SELECT owner,id FROM preview_inquiries WHERE created<?)").bind(now-86400000),
+      db.prepare("DELETE FROM preview_inquiries WHERE created<?").bind(now-86400000),
+      db.prepare("INSERT INTO preview_sessions(session,expires) VALUES(?,?)").bind(sid,now+86400000)
+    ]);
+    return answer({ok:true},200,cookie(sid));
+  }
+  const authorized=lab && uuid.test(session||"") && !!await db.prepare("SELECT 1 FROM preview_sessions WHERE session=? AND expires>?").bind(session,Date.now()).first();
+  const configured=!!(db && (local || authorized));
   if(id==="config" && method==="GET"){
-    const headers={};
-    if (configured && !uuid.test(session||"")) headers["Set-Cookie"]="jl_test="+crypto.randomUUID()+"; Max-Age=86400; Path=/api/inquiry-preview; HttpOnly; SameSite=Strict"+(local?"":"; Secure");
-    return answer({mode:configured?"database":"browser",whatsapp:/^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
-      sitekey:configured?env.TEST_TURNSTILE_SITEKEY||"":""},200,headers);
+    const headers=local && configured && !uuid.test(session||"")?cookie(crypto.randomUUID()):{};
+    return answer({mode:configured?"database":"browser",locked:lab&&!authorized,cloud:!!authorized,
+      whatsapp:/^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
+      sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
   }
   if (!configured || !uuid.test(session||"") || (id && !uuid.test(id))) return fail(403);
   if (method!=="PUT" && Number(request.headers.get("content-length"))>40000) return fail(413);
@@ -62,7 +81,7 @@ async function inquiryAPI(request,env,url) {
       if(!verified.success || verified.hostname!==url.hostname || verified.action!=="inquiry")return fail(403);
     }
     const existing=await rows();
-    if(existing.length>=100)return fail(429);
+    if(existing.length>=20)return fail(429);
     const duplicate=existing.some(r=>r.email.toLowerCase()===row.email.toLowerCase() && r.product===row.product &&
         r.message.replace(/\s/g,"")===row.message.replace(/\s/g,"") && !row.files.length && !r.files.length &&
         Date.now()-Date.parse(r.date)<86400000);
@@ -88,18 +107,39 @@ async function inquiryAPI(request,env,url) {
   if(method==="PUT" && action==="files" && /^[012]$/.test(index) && record.files[index]){
     const file=record.files[index];
     if(file.received) return answer({ok:true});
-    if(record.status==="Quarantined" || Date.now()-Date.parse(record.date)>3600000) return fail(403);
+    if(["Quarantined","Spam"].includes(record.status) || Date.now()-Date.parse(record.date)>3600000) return fail(403);
     if(Number(request.headers.get("content-length"))!==file.size || file.size>fileLimit)return fail(413);
     const bytes=new Uint8Array(await request.arrayBuffer());
     if(bytes.length!==file.size || !fileMatches(file.name,bytes))return fail(400);
-    await bucket.put(session+"/"+id+"/"+index,bytes,{httpMetadata:{contentType:"application/octet-stream"},onlyIf:{etagDoesNotMatch:"*"}});
-    await db.prepare("UPDATE preview_inquiries SET data=json_set(data,?,json('true')) WHERE owner=? AND id=?")
-      .bind("$.files["+index+"].received",session,id).run();
+    // Keep each temporary file part below D1's row limit. Commit the receipt with all parts.
+    const chunkSize=256*1024;
+    const statements=[];
+    for(let offset=0;offset<bytes.length;offset+=chunkSize){
+      statements.push(db.prepare("INSERT OR IGNORE INTO preview_parts(owner,id,slot,part_no,payload) VALUES(?,?,?,?,?)")
+        .bind(session,id,Number(index),offset/chunkSize,bytes.slice(offset,offset+chunkSize).buffer));
+    }
+    statements.push(db.prepare("UPDATE preview_inquiries SET data=json_set(data,?,json('true')) WHERE owner=? AND id=?")
+      .bind("$.files["+index+"].received",session,id));
+    await db.batch(statements);
     return answer({ok:true});
   }
+  if(method==="GET" && action==="files" && /^[012]$/.test(index) && record.files[index]?.received){
+    if(["Quarantined","Spam"].includes(record.status))return fail(403);
+    const file=record.files[index];
+    const data=new Uint8Array(file.size);
+    let offset=0;
+    while(offset<data.length){
+      const part=await db.prepare("SELECT payload FROM preview_parts WHERE owner=? AND id=? AND slot=? AND part_no=?")
+        .bind(session,id,Number(index),offset/(256*1024)).first("payload");
+      if(!part||!part.length || part.length!==Math.min(256*1024,data.length-offset))return fail(409);
+      data.set(part,offset);offset+=part.length;
+    }
+    return new Response(data,{headers:{"cache-control":"private, no-store","content-type":"application/octet-stream",
+       "content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(file.name),
+       "x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox"}});
+  }
   if(method==="DELETE"){
-    if(record.files.length)await bucket.delete(record.files.map((_,i)=>session+"/"+id+"/"+i));
-    await db.batch(["preview_outbox","preview_inquiries"].map(table=>db.prepare("DELETE FROM "+table+" WHERE owner=? AND id=?").bind(session,id)));
+    await db.batch(["preview_parts","preview_outbox","preview_inquiries"].map(table=>db.prepare("DELETE FROM "+table+" WHERE owner=? AND id=?").bind(session,id)));
     return answer({ok:true});
   }
   if(method==="PATCH"){
