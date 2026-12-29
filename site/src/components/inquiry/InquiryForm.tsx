@@ -56,7 +56,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   const title=inline||entry==="Floating email"?"Send an Inquiry":support?
     (slug==="surface-finish-capability"?"Request Finishing Support":"Request Processing Support"):"Request a Quote";
   const [intent,setIntent]=useState(support?intents[2]:intents[0]);
-  const [options,setOptions]=useState<Config>();
+  const [options,setOptions]=useState<Config & {isolationTest?:boolean}>();
   const [files,setFiles]=useState<File[]>([]);
   const [problem,setProblem]=useState("");
   const [fileError,setFileError]=useState("");
@@ -70,10 +70,11 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   const lock=useRef(false);
   const pending=useRef<Inquiry|null>(null);
   const form=useRef<HTMLFormElement>(null);
+  const isolationTest=useRef(false);
   const message=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!active)return;
-    const load=()=>getSettings().then(setOptions).catch(()=>setProblem("The form is temporarily unavailable. Your details are still here."));
+    const load=()=>getSettings().then(c=>setOptions(isolationTest.current?{...c,mailReady:false,isolationTest:true}:c)).catch(()=>setProblem("The form is temporarily unavailable. Your details are still here."));
     void load();
     function refresh(){settings=undefined;void load()}
     window.addEventListener("pageshow",refresh);
@@ -81,6 +82,16 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   },[active]);
   useEffect(()=>{
     if(!inline)return;
+    if(new URLSearchParams(location.search).get("preview")==="quarantine" &&
+       /^(localhost|127\.0\.0\.1|[a-z0-9-]+\.jinling-new-website\.pages\.dev)$/.test(location.hostname)){
+      isolationTest.current=true;
+      const example={name:"Test Buyer",email:"quarantine@example.com",country:"Brazil",product:"Stainless Steel Coil",
+        message:"[TEST] Quarantine check only.\nhttps://example.com/1\nhttps://example.com/2\nhttps://example.com/3\nhttps://example.com/4"};
+      for(const [name,value] of Object.entries(example)){
+        const input=form.current?.elements.namedItem(name);
+        if((input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)&&!input.value)input.value=value;
+      }
+    }
     const change=()=>{
       const hash=location.hash;
       if(hash==="#technical-review")setIntent(intents[2]);
@@ -93,6 +104,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   const mode=options?.mode;
   const busy=!!progress;
   const total=files.reduce((a,f)=>a+f.size,0);
+  const held=receipt?.status==="Quarantined"||receipt?.status==="Spam";
   const missing=receipt?.files.some(f=>!f.received);
   async function addFiles(picked:File[]){
     if(lock.current)return;
@@ -134,7 +146,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     return ()=>{cancelled=true;clearTimeout(timer)};
   },[receipt,awaitingMail,mode]);
   async function sendFiles(row:Inquiry,settings:Config){
-    if(row.status==="Quarantined")return;
+    if(row.status==="Quarantined"||row.status==="Spam"){setFiles([]);return;}
     const next={...row,files:row.files.map(f=>({...f}))};
     for(const [i,file] of files.entries()){
       if(next.files[i]?.received)continue;
@@ -197,7 +209,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
           intent,entry:entry+" · "+path,files:files.map(({name,size})=>({name,size,received:false})),
           ...attribution(),feedback:"",status:"New"};
       }
-      const row=await submit(opts.mode,pending.current,token,opts.mailReady===true);
+      const row=await submit(opts.mode,pending.current,token,opts.mailReady===true&&!isolationTest.current);
       await accept(row,opts);
     }catch{
       setToken("");setChallenge(c=>c+1);
@@ -220,7 +232,8 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
       receipt.mail==="check"||receipt.mail==="failed"?"Check notification status in the test dashboard. Do not resubmit.":
       awaitingMail?"Sending one test notification to "+email+"…":receipt.mail==="waiting"?"Waiting for all attachments. No email sent yet.":"No email sent"}</p>
     {receipt.files.map(f=><p key={f.name+f.size}>{f.name} · {f.received?(mode==="browser"?"Checked locally":"Uploaded"):"Not uploaded"}</p>)}
-    {missing&&!busy&&<><button className="jl-text" disabled={busy} onClick={async()=>{try{await sendFiles(receipt,options)}finally{setProgress("")}}}>Retry upload</button><p>For a live inquiry, send missing files to {email} with your reference.</p></>}
+    {held&&<p>Held for review. No attachments were uploaded and no email was sent.</p>}
+    {missing&&!held&&!busy&&<><button className="jl-text" disabled={busy} onClick={async()=>{try{await sendFiles(receipt,options)}finally{setProgress("")}}}>Retry upload</button><p>For a live inquiry, send missing files to {email} with your reference.</p></>}
     <p role="status">{progress}</p>
     {!done?<div className="jl-question">
       <h3>How did you first hear about Jinling?</h3><p>Optional · We’ll save your answer with this inquiry.</p>
@@ -229,10 +242,11 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     </div>:feedback?<p>Thank you for your feedback.</p>:null}
     {problem&&<p role="alert">{problem}</p>}
     <div className="jl-actions"><a href="/inquiry-preview" className="jl-text">Review test inquiry →</a>
-    <button className="jl-text" disabled={busy} onClick={()=>{setReceipt(undefined);setDone(false);setFeedback("");setFiles([]);setFileError("");setProblem("");setToken("");setCopied(false)}}>New inquiry</button></div>
+    <button className="jl-text" disabled={busy} onClick={()=>{if(isolationTest.current){location.assign("/contact#pricing-request");return}setReceipt(undefined);setDone(false);setFeedback("");setFiles([]);setFileError("");setProblem("");setToken("");setCopied(false)}}>New inquiry</button></div>
   </div>;
   return <form ref={form} data-clarity-mask="true" onSubmit={send} onChange={()=>{if(!lock.current){pending.current=null;setCopied(false)}}}>
     {!inline&&<div className="jl-eyebrow">JINLING METALS</div>}<h2>{title}</h2>
+    {options?.isolationTest&&<p className="jl-note" lang="zh-CN">隔离测试已填入虚构资料和 4 个示例链接。无需上传附件，点击 Send Inquiry 后可在「隔离审核」查看。</p>}
     {inline&&<div className="jl-tabs">{intents.map(t=><button key={t} type="button" disabled={busy} aria-pressed={t===intent} onClick={()=>{setIntent(t);pending.current=null}}>{t}</button>)}</div>}
     <div className="jl-fields">
     {fields.map(([key,label,auto],i)=><label key={key}><span>{label}{i<3?<b> *</b>:i>3?<small> (optional)</small>:null}</span>

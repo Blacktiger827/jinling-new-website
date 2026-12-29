@@ -128,10 +128,11 @@ async function inquiryAPI(request,env,url,ctx) {
   if(!id)return fail(405);
   const record=await read(id);
   if(!record)return fail(404);
+  if(action==="files" && ["Quarantined","Spam"].includes(record.status))return fail(403);
   if(method==="PUT" && action==="files" && /^[012]$/.test(index) && record.files[index]){
     const file=record.files[index];
     if(file.received) return answer({ok:true});
-    if(["Quarantined","Spam"].includes(record.status) || Date.now()-Date.parse(record.date)>3600000) return fail(403);
+    if(Date.now()-Date.parse(record.date)>3600000) return fail(403);
     if(Number(request.headers.get("content-length"))!==file.size || file.size>fileLimit)return fail(413);
     const bytes=new Uint8Array(await request.arrayBuffer());
     if(bytes.length!==file.size || !fileMatches(file.name,bytes))return fail(400);
@@ -149,8 +150,8 @@ async function inquiryAPI(request,env,url,ctx) {
     if(mailService && record.mail==="waiting") ctx.waitUntil(notify(id));
     return answer({ok:true});
   }
-  if(method==="GET" && action==="files" && /^[012]$/.test(index) && record.files[index]?.received){
-    if(["Quarantined","Spam"].includes(record.status))return fail(403);
+  if(method==="GET" && action==="files" && /^[012]$/.test(index)){
+    if(!record.files[index]?.received)return fail(404);
     const file=record.files[index];
     const data=new Uint8Array(file.size);
     let offset=0;
