@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Challenge } from "./InquiryForm";
+import { staffSession, staffSignIn, staffList, staffChange, type AdminSession } from "./preview";
 import { config, downloadAttachment, unlock, idLabel, isAI, list, remove, statuses, update, type Inquiry, type Mode } from "./preview";
 import entries from "./entries.json";
 import { mailSubject, saveSample } from "./sample";
@@ -30,7 +33,75 @@ function csv(rows:Inquiry[]){
   a.download="Jinling-Test-Inquiries.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 const productLink=(slug:string)=>"/"+(slug.startsWith("stainless-steel-")?slug.endsWith("-finish")?"surfaces":"products":"solutions/capabilities")+"/"+slug;
+function StaffPortal(){
+  const [session,setSession]=useState<AdminSession>();
+  const [error,setError]=useState("");
+  const [token,setToken]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [verify,setVerify]=useState(false);
+  const [challenge,setChallenge]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    function check(){staffSession().then(s=>{if(active){setSession(s);setError("")}}).catch(()=>{
+      if(active){setSession(undefined);setError("暂时无法连接管理员服务，请刷新重试。")}
+    })}
+    const handle=setTimeout(check,0);
+    const timer=session?.expires?setInterval(check,60000):undefined;
+    const expire=session?.expires?setTimeout(check,Math.max(1000,session.expires-Date.now()+500)):undefined;
+    const onShow=(e:PageTransitionEvent)=>{if(e.persisted)check()};
+    window.addEventListener("pageshow",onShow);
+    window.addEventListener("focus",check);
+    return ()=>{active=false;clearTimeout(handle);clearInterval(timer);clearTimeout(expire);window.removeEventListener("focus",check);window.removeEventListener("pageshow",onShow)};
+  },[session?.expires]);
+  async function signIn(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(busy)return;
+    const form=new FormData(event.currentTarget);
+    setBusy(true);setError("");
+    try{
+      if(verify){
+        await staffSignIn("verify",{code:String(form.get("code")||"").trim()});
+        location.reload();
+      }else{
+        await staffSignIn("request",{email:String(form.get("email")||"").trim(),token});
+        setVerify(true);
+      }
+    }catch{
+      setError(verify?"验证码不正确或已过期，请核对后重试。":"暂时无法申请验证码，请稍后重试。");
+    }finally{setBusy(false);setToken("");setChallenge(n=>n+1)}
+  }
+  async function logout(){
+    try{await staffSignIn("logout");location.replace("/inquiry-preview?staff=1")}
+    catch{setError("退出未完成，请重试。")}
+  }
+  if(session?.authenticated)return <Dashboard staff logout={logout} signOutError={error}/>;
+  return <section className="jr" lang="zh-CN"><div className="jr-wrap jr-staff">
+    <header><div><small>JINLING　/　PREVIEW</small><h1>询盘管理后台</h1></div></header>
+    <div className="jr-start">
+      <h2>管理员登录</h2>
+      {!session&&!error&&<p>正在检查登录状态…</p>}
+      {session&&!session.enabled&&<div className="jr-note" role="status">预览账号已预留，邮箱验证完成后才能登录。当前不会发送验证码。</div>}
+      {session?.enabled&&<form key={String(verify)} onSubmit={signIn}>
+        {verify?<><p>如果邮箱已获授权，请在 10 分钟内输入本次收到的验证码。请勿转发验证码。</p>
+          <label>邮箱验证码<input autoComplete="one-time-code" name="code" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6}/></label>
+        </>:<><p>请用获授权的企业邮箱登录。临时测试码仅用于表单演练。</p>
+          <label>企业邮箱<input autoComplete="email" name="email" type="email" required maxLength={254}/></label>
+          <Challenge key={challenge} sitekey={session.sitekey} action="staff_login" onToken={setToken}/></>}
+        <button className="jl-yellow" disabled={busy||(!verify&&!token)}>{busy?"请稍候…":verify?"登录":"发送验证码"}</button>
+        {verify&&<button type="button" className="jl-text" disabled={busy} onClick={()=>{setVerify(false);setError("")}}>返回填写邮箱</button>}
+      </form>}
+      {error&&<p role="alert">{error}</p>}
+      <a className="jl-text" href="/inquiry-preview">返回询盘测试中心</a>
+    </div>
+    <p>仅供内部预览。管理员可查看近 24 小时的共享测试询盘、审核隔离记录和导出数据。</p>
+  </div></section>;
+}
+
 export function Review(){
+  const params=useSearchParams();
+  return params.get("staff")==="1"?<StaffPortal/>:<Dashboard/>;
+}
+function Dashboard({staff=false,logout,signOutError}:{staff?:boolean;logout?:()=>void;signOutError?:string}){
   const [rows,setRows]=useState<Inquiry[]>([]);
   const [mode,setMode]=useState<Mode>();
   const [locked,setLocked]=useState(false);
@@ -47,12 +118,17 @@ export function Review(){
   const [confirmedOnly,setConfirmedOnly]=useState(false);
   const [reviewNotice,setReviewNotice]=useState("");
   const [filter,setFilter]=useState("");
-  async function refresh(){
-    try{const c=await config();setMode(c.mode);setLocked(c.locked);setCloud(c.cloud);setMailReady(!!c.mailReady);setRows(await list(c.mode));setTime(Date.now());setError("")}
-    catch{setError("暂时无法读取测试记录，请重试。")}
-  }
+  const refresh=useCallback(async ()=>{
+    try{
+      if(staff){
+        const results=await staffList();
+        setMode("database");setRows(results);setTime(Date.now());setError("");return;
+      }
+      const c=await config();setMode(c.mode);setLocked(c.locked);setCloud(c.cloud);setMailReady(!!c.mailReady);setRows(await list(c.mode));setTime(Date.now());setError("")}
+    catch{if(staff)setRows([]);setError("暂时无法读取测试记录，请重试。")}
+  },[staff]);
   useEffect(()=>{const timer=setTimeout(refresh,0);window.addEventListener("focus",refresh);
-    return ()=>{clearTimeout(timer);window.removeEventListener("focus",refresh)}},[]);
+    return ()=>{clearTimeout(timer);window.removeEventListener("focus",refresh)}},[refresh]);
   async function connect(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(connecting)return;
@@ -68,10 +144,12 @@ export function Review(){
     if(!mode)return;
     try{
       if(status==="delete"){
+        if(staff)return;
         if(!confirm("删除这笔测试询盘及关联测试附件？"))return;
         await remove(mode,r.id);setDetail("");
       }else {
-        await update(mode,r.id,{status});
+        if(staff)await staffChange(r.id,status);
+        else await update(mode,r.id,{status});
         if(tab===3 && !["Quarantined","Spam"].includes(status)){
           setDetail("");
           setReviewNotice(idLabel(r.id)+" 已移出隔离审核，当前状态为「"+statusLabel(status)+"」。可在询盘明细中查看。");
@@ -97,6 +175,9 @@ export function Review(){
   function changeTab(i:number){setReviewNotice("");setTab(i);setDetail("");setSearch("");setFilter("")}
   return <section className="jr" lang="zh-CN">
     <div className="jr-wrap">
+    {staff?<><header><div><small>JINLING　/　ADMIN PREVIEW</small><h1>询盘管理后台</h1></div><button type="button" className="jl-yellow" onClick={logout}>退出登录</button></header>
+      <div className="jr-note">管理员 · 共享预览 · 仅显示近 24 小时的测试记录，修改状态不会发送邮件。</div>
+      {signOutError&&<p role="alert">{signOutError}</p>}</>:<>
     <header><div><small>JINLING  /  TEST WORKSPACE</small><h1>询盘测试中心</h1></div>
       <a href={formLink} className="jl-yellow">测试提交 →</a></header>
     {locked&&<form className="jr-start" onSubmit={connect}>
@@ -106,16 +187,16 @@ export function Review(){
       <button className="jl-yellow" disabled={connecting}>{connecting?"正在连接…":"连接测试库"}</button></div>
       {error&&<p role="alert">{error}</p>}
     </form>}
-    <div className="jr-note">{cloud?"云端 D1 测试库已连接 · 仅本浏览器授权会话可见。":locked?"请先连接测试库。":mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，附件只校验，不上传。":mode==="database"?"独立测试库 · 仅本次会话可见。":"连接测试环境中…"}
+    <div className="jr-note">{cloud?"云端 D1 测试库已连接 · 这里仅显示本次会话。获授权的管理员可查阅近 24 小时的新测试记录。":locked?"请先连接测试库。":mode==="browser"?"浏览器演练 · 记录仅在当前标签页保存，附件只校验，不上传。":mode==="database"?"独立测试库 · 仅本次会话可见。":"连接测试环境中…"}
       {cloud&&mailReady?<><strong> 单次邮件联调已开启</strong> · 下一笔通过验证的正常询盘在附件全部上传后将自动通知 info@jinlingsteel.com。无附件或隔离的询盘不会发信。</>:cloud?" 当前没有可用的发信次数，已提交的通知状态请查看明细。":""}
-      {" "}仅使用虚构资料及无敏感内容的附件，不计入正式报表。</div>
+      {" "}仅使用虚构资料及无敏感内容的附件，不计入正式报表。</div></>}
     <nav>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>changeTab(i)}>{t}</button>)}</nav>
-    <div className="jr-head"><h2>{tabs[tab]}</h2><div><select aria-label="查看时段" value={days} onChange={e=>setDays(+e.target.value)}>{[7,30,90].map(d=><option value={d} key={d}>近 {d} 天</option>)}</select><button onClick={refresh}>刷新</button></div></div>
+    <div className="jr-head"><h2>{tabs[tab]}</h2><div>{!staff&&<select aria-label="查看时段" value={days} onChange={e=>setDays(+e.target.value)}>{[7,30,90].map(d=><option value={d} key={d}>近 {d} 天</option>)}</select>}<button onClick={refresh}>刷新</button></div></div>
     {error&&!locked&&<div role="alert">{error}</div>}
     {tab===0&&<>
       <div className="jr-metrics">{[["新增询盘",normal.length],["已确认有效",valid.length],["有效询盘中有 AI 依据",valid.filter(r=>aiRecord(r)||isAI(r.feedback)).length],["待审核隔离",held.filter(r=>r.status==="Quarantined").length]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
-      <div className="jr-start"><h3>测试入口</h3><p>选一个页面，点击黄色 Request 按钮，核对自动带入的产品、填写需求并提交。保存后可回到这里核对记录和通知邮件样式。</p>
-        <div className="jr-links"><a href={formLink}>Contact Us ↗</a>{Object.entries(entries).map(([k,[name]])=><a key={k} href={productLink(k)}>{name} ↗</a>)}</div></div>
+      {!staff&&<div className="jr-start"><h3>测试入口</h3><p>选一个页面，点击黄色 Request 按钮，核对自动带入的产品、填写需求并提交。保存后可回到这里核对记录和通知邮件样式。</p>
+        <div className="jr-links"><a href={formLink}>Contact Us ↗</a>{Object.entries(entries).map(([k,[name]])=><a key={k} href={productLink(k)}>{name} ↗</a>)}</div></div>}
       <h3>最近提交</h3></>}
     {tab===2?<div className="jr-start jr-analysis">
       <div className="jr-scope" role="group" aria-label="筛选询盘">
@@ -137,7 +218,7 @@ export function Review(){
       {tab===4&&<button className="jl-yellow" disabled={!visible.length} onClick={()=>csv(visible)}>导出 {visible.length} 条 CSV</button>}</div>}
     {tab===3&&<>
       <div className="jr-test-note"><p>留言含 4 个或更多 HTTP 或 HTTPS 链接时会进入隔离，不发送邮件。点开编号可恢复为「待处理」或标为「垃圾」。</p>
-        {!locked&&mode&&<a href="/contact?preview=quarantine#pricing-request">填写隔离测试表单 →</a>}
+        {!staff&&!locked&&mode&&<a href="/contact?preview=quarantine#pricing-request">填写隔离测试表单 →</a>}
       </div>
       {reviewNotice&&<p role="status" className="jr-note">{reviewNotice}</p>}
     </>}
@@ -148,17 +229,17 @@ export function Review(){
     {!visible.length&&<p className="jr-empty">{tab===3&&!filter&&!search?"当前时段没有隔离或垃圾询盘。":"暂无符合条件的测试记录。"}</p>}
     {item&&<div className="jr-start" id="inquiry-detail"><h3>{idLabel(item.id)} · {dateText(item.date)}</h3>
       <div className="jr-filters"><select aria-label="修改处理状态" value={item.status} onChange={e=>change(item,e.target.value)}>{statuses.map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select>
-        <button onClick={()=>change(item,"delete")}>删除测试记录</button><button onClick={()=>setDetail("")}>收起</button></div>
+        {!staff&&<button onClick={()=>change(item,"delete")}>删除测试记录</button>}<button onClick={()=>setDetail("")}>收起</button></div>
       <small>邮件通知 · {mailStatus(item)}</small>
       {["Quarantined","Spam"].includes(item.status)&&<p className="jr-note">{(item.message.match(/https?:\/\//gi)||[]).length>=4?"留言匹配了至少 4 个网址。":"此记录已标为隔离或垃圾。"} 不计入来源分析，恢复状态不会补发通知。</p>}
       <h3>{mailSubject(item)}</h3>
-      {mode==="database"&&!["Quarantined","Spam"].includes(item.status)&&<button type="button" className="jl-text" onClick={()=>saveSample(item).catch(()=>setError("邮件样稿生成失败，请核对附件是否可读。"))}>下载邮件样稿（含已收到的附件，不发信）</button>}
+      {!staff&&mode==="database"&&!["Quarantined","Spam"].includes(item.status)&&<button type="button" className="jl-text" onClick={()=>saveSample(item).catch(()=>setError("邮件样稿生成失败，请核对附件是否可读。"))}>下载邮件样稿（含已收到的附件，不发信）</button>}
       <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
       <p>{[item.name,item.email,item.company,item.whatsapp].filter(Boolean).join(" · ")}</p>
       <p>国家 / 地区 · {item.country}　产品 · {item.product||"未填写"}　附件 · {item.files.filter(f=>f.received).length}/{item.files.length}</p>
       {item.files.map((f,i)=><p key={f.name+f.size}>{f.name} · {f.size.toLocaleString()} B · {f.received?mode==="browser"?"已本地校验":"已保存到测试库":"未收到"}
         {f.received&&mode==="database"&&!["Spam","Quarantined"].includes(item.status)&&
-          <button type="button" className="jl-text" onClick={()=>downloadAttachment(item.id,i,f.name).catch(()=>setError("无法读取测试附件，请刷新后重试。"))}>下载核对</button>}</p>)}
+          <button type="button" className="jl-text" onClick={()=>downloadAttachment(item.id,i,f.name,staff).catch(()=>setError("无法读取测试附件，请刷新后重试。"))}>下载核对</button>}</p>)}
       <hr/><p>内部来源信息 · {item.entry} · {item.intent}</p>
       <p>Cookie 选择 {item.consent}　首次 {item.first.channel} {item.first.page}　提交时 {item.current.channel}　客户自报 {item.feedback||"未回答"}　{evidence(item)}</p></div>}</>}
     </div></section>;

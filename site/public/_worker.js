@@ -25,6 +25,83 @@ function valid(row) {
       && Number.isSafeInteger(f.size) && f.size>0)) return false;
   return row.files.reduce((n,f)=>n+f.size,0)<=fileLimit;
 }
+async function downloadFile(db,session,id,record,index){
+    if(!record.files[index]?.received)return fail(404);
+    const file=record.files[index];
+    const data=new Uint8Array(file.size);
+    let offset=0;
+    while(offset<data.length){
+      const part=await db.prepare("SELECT payload FROM preview_parts WHERE owner=? AND id=? AND slot=? AND part_no=?")
+        .bind(session,id,Number(index),offset/(256*1024)).first("payload");
+      if(!part||!part.length || part.length!==Math.min(256*1024,data.length-offset))return fail(409);
+      data.set(part,offset);offset+=part.length;
+    }
+    return new Response(data,{headers:{"cache-control":"private, no-store","content-type":"application/octet-stream",
+       "content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(file.name),
+       "x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox"}});
+}
+// No tester cookie or public request header grants staff privileges.
+async function staffAPI(request,env,url,parts){
+  const db=env.INQUIRY_TEST_DB,service=env.INQUIRY_STAFF_LAB;
+  const {method}=request;
+  const [,route,key,action,index]=parts;
+  const internal=url.origin+pathPrefix+"/staff/";
+  const session=async()=>{
+    if(!service)return {enabled:false,authenticated:false};
+    const response=await service.fetch(internal+"session",{headers:{"X-Jinling-Preview":"1",Cookie:request.headers.get("cookie")||""}});
+    if(!response.ok)throw Error("Staff service unavailable");
+    return response.json();
+  };
+  if(route==="session" && method==="GET" && parts.length===2){
+    const info=await session();
+    return answer({...info,sitekey:info.enabled?env.TEST_TURNSTILE_SITEKEY:""});
+  }
+  if(!service)return fail(403);
+  if(method!=="GET" && (Number(request.headers.get("content-length")||10000)>4096 ||
+      !request.headers.get("content-type")?.startsWith("application/json")))return fail(400);
+  if(method==="POST" && parts.length===2 && ["request","verify","logout"].includes(route)){
+    const {token,email,code}=await request.json();
+    if(route==="request"){
+      if(typeof token!=="string" || !token || token.length>2048)return fail(403);
+      const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+        method:"POST",body:new URLSearchParams({secret:env.TEST_TURNSTILE_SECRET,response:token}),
+        signal:AbortSignal.timeout(8000)
+      });
+      const result=await check.json();
+      if(!result.success || result.hostname!==url.hostname || result.action!=="staff_login")return fail(403);
+    }
+    return service.fetch(internal+route,{method:"POST",headers:{"X-Jinling-Preview":"1",
+      "Content-Type":"application/json",Origin:url.origin,Cookie:request.headers.get("cookie")||""},
+      body:JSON.stringify(route==="request"?{email}:route==="verify"?{code}:{})});
+  }
+  if(route!=="records" || !(await session()).authenticated)return fail(403);
+  const since=Date.now()-86400000;
+  // Expose neither the tester's cookie (owner) nor a cross-session identifier.
+  if(method==="GET" && parts.length===2){
+    const {results}=await db.prepare("SELECT i.rowid AS number,i.data,o.state FROM preview_inquiries i LEFT JOIN preview_outbox o USING(owner,id) WHERE i.created>? AND json_extract(i.data,'$.staffPreview')=1 ORDER BY i.created DESC LIMIT 201").bind(since).all();
+    if(results.length>200)return fail(409);
+    return answer(results.map(r=>{
+      const item=JSON.parse(r.data);
+      return {...item,id:item.id+"."+r.number,mail:r.state||"simulation"};
+    }));
+  }
+  const [id,num,extra]=(key||"").split(".");
+  if(!uuid.test(id) || !/^[1-9][0-9]{0,14}$/.test(num||"") || extra!==undefined)return fail(400);
+  const row=await db.prepare("SELECT owner,data FROM preview_inquiries WHERE id=? AND rowid=? AND created>? AND json_extract(data,'$.staffPreview')=1").bind(id,Number(num),since).first();
+  if(!row)return fail(404);
+  if(method==="PATCH" && parts.length===3){
+    const {status}=await request.json();
+    if(!["New","Valid","Duplicate","Quarantined","Spam","Possible duplicate"].includes(status))return fail(400);
+    const result=await db.prepare("UPDATE preview_inquiries SET data=json_set(data,'$.status',?) WHERE rowid=? AND owner=? AND id=? AND created>?")
+      .bind(status,Number(num),row.owner,id,since).run();
+    return result.meta.changes?answer({ok:true}):fail(409);
+  }
+  const record=JSON.parse(row.data);
+  if(method==="GET" && parts.length===5 && action==="files" && /^[012]$/.test(index) &&
+     !["Quarantined","Spam"].includes(record.status))return downloadFile(db,row.owner,id,record,index);
+  return fail(403);
+}
+
 async function inquiryAPI(request,env,url,ctx) {
   const {method}=request;
   if(!previewHost.test(url.hostname) || request.headers.get("X-Jinling-Preview")!=="1" ||
@@ -36,6 +113,7 @@ async function inquiryAPI(request,env,url,ctx) {
   const session=(request.headers.get("Cookie")||"").match(/(?:^|;\s*)jl_test=([a-f0-9-]+)/)?.[1];
   const onLab=url.hostname==="feature-inquiry-preview.jinling-new-website.pages.dev";
   const lab=!!(onLab && db && env.INQUIRY_LAB_KEY && env.TEST_TURNSTILE_SECRET && env.TEST_TURNSTILE_SITEKEY);
+  if(id==="staff")return lab?staffAPI(request,env,url,parts):fail(403);
   const cookie=val=>({"Set-Cookie":"jl_test="+val+"; Max-Age=86400; Path=/api/inquiry-preview; HttpOnly; SameSite=Strict"+(local?"":"; Secure")});
   if(id==="unlock" && method==="POST" && lab){
     if (Number(request.headers.get("content-length")||500)>120)return fail(400);
@@ -63,7 +141,7 @@ async function inquiryAPI(request,env,url,ctx) {
   if(id==="config" && method==="GET"){
     const headers=local && configured && !uuid.test(session||"")?cookie(crypto.randomUUID()):{};
     return answer({mode:configured?"database":"browser",locked:lab&&!authorized,cloud:!!authorized,
-      whatsapp:/^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
+      whatsapp:(onLab || local) && /^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
       mailReady:await mailAvailable(),sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
   }
   if (!configured || !uuid.test(session||"") || (id && !uuid.test(id))) return fail(403);
@@ -112,7 +190,7 @@ async function inquiryAPI(request,env,url,ctx) {
     const source=s=>row.consent==="all" && typeof s?.channel==="string" && typeof s?.page==="string" ?
       {channel:s.channel.slice(0,70),page:s.page.split(/[?#]/)[0].slice(0,180)}:{channel:"Not tracked",page:""};
     const record={
-      id:row.id,date:new Date().toISOString(),name:row.name,email:row.email,company:row.company,
+      staffPreview:!!authorized,id:row.id,date:new Date().toISOString(),name:row.name,email:row.email,company:row.company,
       country:row.country,whatsapp:row.whatsapp,message:row.message,product:row.product,
       entry:row.entry,intent:row.intent,first:source(row.first),current:source(row.current),
       consent:row.consent,feedback:"",files:row.files.map(f=>({name:f.name,size:f.size,received:false})),
@@ -151,19 +229,7 @@ async function inquiryAPI(request,env,url,ctx) {
     return answer({ok:true});
   }
   if(method==="GET" && action==="files" && /^[012]$/.test(index)){
-    if(!record.files[index]?.received)return fail(404);
-    const file=record.files[index];
-    const data=new Uint8Array(file.size);
-    let offset=0;
-    while(offset<data.length){
-      const part=await db.prepare("SELECT payload FROM preview_parts WHERE owner=? AND id=? AND slot=? AND part_no=?")
-        .bind(session,id,Number(index),offset/(256*1024)).first("payload");
-      if(!part||!part.length || part.length!==Math.min(256*1024,data.length-offset))return fail(409);
-      data.set(part,offset);offset+=part.length;
-    }
-    return new Response(data,{headers:{"cache-control":"private, no-store","content-type":"application/octet-stream",
-       "content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(file.name),
-       "x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox"}});
+    return downloadFile(db,session,id,record,index);
   }
   if(method==="DELETE"){
     await db.batch(["preview_parts","preview_outbox","preview_inquiries"].map(table=>db.prepare("DELETE FROM "+table+" WHERE owner=? AND id=?").bind(session,id)));

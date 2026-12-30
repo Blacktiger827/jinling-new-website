@@ -25,3 +25,20 @@ CREATE TABLE IF NOT EXISTS preview_mail_run (
   opened INTEGER NOT NULL, expires INTEGER NOT NULL,
   state TEXT NOT NULL, inquiry TEXT, claimed INTEGER, message_id TEXT
 );
+
+-- Preview staff are separate from the tester cookie. Slots 1–5 have equal rights.
+CREATE TABLE IF NOT EXISTS preview_admins (
+  slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 1 AND 5),
+  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS preview_admin_codes (
+  email TEXT PRIMARY KEY REFERENCES preview_admins(email) ON DELETE CASCADE,
+  challenge TEXT NOT NULL, digest TEXT NOT NULL, issued INTEGER NOT NULL,
+  attempts INTEGER NOT NULL, window_start INTEGER NOT NULL, sends INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS preview_admin_sessions (
+  digest TEXT PRIMARY KEY, email TEXT NOT NULL REFERENCES preview_admins(email) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS preview_admin_expiry ON preview_admin_sessions(expires);

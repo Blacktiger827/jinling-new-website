@@ -81,11 +81,17 @@ async function call(path:string,method="GET",body?:string|File) {
 export async function unlock(key:string) {
   return call("/unlock","POST",JSON.stringify({key:key.trim()}));
 }
+export type AdminSession={enabled:boolean;authenticated:boolean;sitekey:string;expires?:number};
+export const staffSession=():Promise<AdminSession>=>call("/staff/session");
+export const staffSignIn=(action:"request"|"verify"|"logout",data:Record<string,string>={})=>
+  call("/staff/"+action,"POST",JSON.stringify(data));
+export const staffList=():Promise<Inquiry[]>=>call("/staff/records");
+export const staffChange=(id:string,status:string)=>call("/staff/records/"+id,"PATCH",JSON.stringify({status}));
 export function attachmentUrl(id:string,index:number) {
   return endpoint+"/"+id+"/files/"+index;
 }
-export async function downloadAttachment(id:string,index:number,name:string) {
-  const response=await fetch(attachmentUrl(id,index),{headers:{"X-Jinling-Preview":"1"},cache:"no-store"});
+export async function downloadAttachment(id:string,index:number,name:string,staff=false) {
+  const response=await fetch(attachmentUrl(staff?"staff/records/"+id:id,index),{headers:{"X-Jinling-Preview":"1"},cache:"no-store"});
   if(!response.ok)throw Error("File unavailable");
   const a=document.createElement("a");
   a.href=URL.createObjectURL(await response.blob());

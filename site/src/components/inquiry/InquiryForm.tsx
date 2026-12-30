@@ -20,7 +20,7 @@ declare global {interface Window {turnstile?:Widget}}
 let settings:Promise<Config>|undefined;
 function getSettings(){return settings??=config().catch(e=>{settings=undefined;throw e})}
 
-function Challenge({sitekey,onToken}:{sitekey:string;onToken:(value:string)=>void}){
+export function Challenge({sitekey,onToken,action="inquiry"}:{sitekey:string;action?:"inquiry"|"staff_login";onToken:(value:string)=>void}){
   const container=useRef<HTMLDivElement>(null);
   const [error,showError]=useState(false);
   const [cycle,retry]=useState(0);
@@ -30,7 +30,7 @@ function Challenge({sitekey,onToken}:{sitekey:string;onToken:(value:string)=>voi
     const script=document.createElement("script");
     function render(){
       if(!cancelled && node && window.turnstile){
-        widget=window.turnstile.render(node,{sitekey,action:"inquiry",appearance:"interaction-only",
+        widget=window.turnstile.render(node,{sitekey,action,appearance:"interaction-only",
           retry:"never","refresh-expired":"auto",callback:(token:string)=>{onToken(token);showError(false)},
           "expired-callback":()=>onToken(""),"error-callback":()=>{onToken("");showError(true)}});
       }
@@ -41,13 +41,13 @@ function Challenge({sitekey,onToken}:{sitekey:string;onToken:(value:string)=>voi
       script.onload=render;script.onerror=()=>showError(true);document.head.appendChild(script);
     }
     return ()=>{cancelled=true;if(widget)window.turnstile?.remove(widget);script.remove()};
-  },[sitekey,onToken,cycle]);
+  },[sitekey,onToken,cycle,action]);
   useEffect(()=>{
     if(!error || cycle!==0)return;
     const timer=setTimeout(()=>{showError(false);retry(1)},2500);
     return ()=>clearTimeout(timer);
   },[error,cycle]);
-  return <><div ref={container}/>{error&&<p role="alert">We couldn’t complete the security check. <button type="button" className="jl-text" onClick={()=>{showError(false);retry(n=>n+1)}}>Try again</button> or email <a href={"mailto:"+email}>{email}</a>.</p>}</>;
+  return <><div ref={container}/>{error&&action==="staff_login"?<p role="alert">安全验证未完成，请刷新后重试。</p>:error&&<p role="alert">We couldn’t complete the security check. <button type="button" className="jl-text" onClick={()=>{showError(false);retry(n=>n+1)}}>Try again</button> or email <a href={"mailto:"+email}>{email}</a>.</p>}</>;
 }
 function Form({path,inline=false,entry="Request",active=true}:{path:string;inline?:boolean;entry?:string;active?:boolean}){
   const slug=path.split("/").pop()||"";
@@ -266,7 +266,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     </div>
     {options?.sitekey&&active&&<Challenge key={challenge} sitekey={options.sitekey} onToken={setToken}/>}
     {options?.locked?<p className="jl-error"><a className="jl-text" href="/inquiry-preview">连接云端测试库 / Unlock test workspace →</a></p>:
-    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
+    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected. Authorized preview admins can review new test submissions for 24 hours.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
     {problem&&<aside className="jl-error" role="alert">{problem}
       <div>{pending.current&&<button className="jl-text" type="button" onClick={checkReceipt}>Check status</button>}
       <button type="button" className="jl-text" onClick={copy}>{copied?"Copied":"Copy inquiry"}</button> <a className="jl-text" href={"mailto:"+email}>{email}</a></div></aside>}
