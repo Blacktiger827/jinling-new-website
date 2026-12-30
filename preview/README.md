@@ -1,5 +1,7 @@
 # Inquiry review environment
 
+For the current private branch see [phase-one processing](../inquiries/README.md). When INQUIRY_PHASE_LAB is bound, new shared tests use its independent tables and simulated notifications. The one-shot email instructions below describe the earlier test only. Do not rearm that service.
+
 This branch is for preview only. Hold the production merge.
 
 - Open /inquiry-preview on the branch deployment to find all sixteen test links. Use fictional records. The default review screen is a per-tester sandbox. The separate staff preview is described below. It has no access to production data. Click the reference in the table for the internal email preview, status and deletion controls.

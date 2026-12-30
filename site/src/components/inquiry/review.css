@@ -65,3 +65,8 @@
 .jr-staff form .jl-text{margin-right:22px}
 .jr-staff .jr-note{line-height:1.8}
 .jr-staff [role=alert]{color:#923817}
+
+@media(max-width:680px){
+  .jr nav:has(button:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .jr nav:has(button:nth-child(6)) button{border-bottom:1px solid #ffffff20}
+}

@@ -76,9 +76,10 @@ export default function PrivacyPolicyPage() {
               </p>
               <p className={paragraphClass}>
                 This preview is separate from our sales inbox. Use fictional data only.
-                A browser test stays in the current tab. In a connected test environment,
-                test submissions go to an isolated database and files to private storage.
-                The review panel shows your own test submissions and lets you remove them.
+                A browser test stays in the current tab. Connected tests use an isolated database.
+                Authorized administrators can review new shared test records for up to 24 hours.
+                Test files are private. Quarantined files cannot be downloaded from the review panel.
+                Contact us if you need a test record removed.
               </p>
               <p className={paragraphClass}>
                 You can tell us how you heard about Jinling after submitting. This is optional.

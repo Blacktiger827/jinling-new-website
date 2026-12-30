@@ -6,7 +6,7 @@ import { BasicAnalytics } from "@/components/analytics/BasicAnalytics";
 import { ClarityAnalytics } from "@/components/analytics/ClarityAnalytics";
 import entries from "./entries.json";
 import { attribution, choices, config, email, fileOK, idLabel, list, maxBytes, readConsent,
-  recordVisit, setPreference, submit, update, upload, type Config, type Inquiry } from "./preview";
+  receiptFor, recordVisit, setPreference, submit, update, upload, type Config, type Inquiry } from "./preview";
 
 const lookup: Record<string,string[]> = entries;
 const intents=["Get a Quote","Samples","Technical Help"];
@@ -116,11 +116,11 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
         if(f.name.length>180||!f.size||!await fileOK(f)){errors.push("Choose a valid .xlsx, PDF, JPG or PNG file.");continue}
         if(!next.some(x=>x.name===f.name&&x.size===f.size))next.push(f);
       }
-      setFiles(next);setFileError(errors.join(" "));
+      pending.current=null;setFiles(next);setFileError(errors.join(" "));
     }catch{setFileError("This file could not be read. Choose it again.")}
     finally{lock.current=false;setProgress("")}
   }
-  const awaitingMail=receipt?.mail==="sending" || (receipt?.mail==="waiting" && !missing);
+  const awaitingMail=!receipt?.phase&&(receipt?.mail==="sending" || (receipt?.mail==="waiting" && !missing));
   useEffect(()=>{
     if(!receipt || !awaitingMail || mode!=="database")return;
     let cancelled=false;
@@ -146,17 +146,17 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     return ()=>{cancelled=true;clearTimeout(timer)};
   },[receipt,awaitingMail,mode]);
   async function sendFiles(row:Inquiry,settings:Config){
-    if(row.status==="Quarantined"||row.status==="Spam"){setFiles([]);return;}
+    if((row.status==="Quarantined"&&!settings.phase)||row.status==="Spam"){setFiles([]);return;}
     const next={...row,files:row.files.map(f=>({...f}))};
     for(const [i,file] of files.entries()){
       if(next.files[i]?.received)continue;
       setProgress((settings.mode==="browser"?"Checking":"Uploading")+" file "+(i+1)+" of "+files.length+"…");
       for(let attempt=0;attempt<2;attempt++){
         try{
-          if(attempt===1 && (await list(settings.mode)).find(r=>r.id===row.id)?.files[i]?.received) {
+          if(attempt===1 && (await receiptFor(settings,row.id))?.files[i]?.received) {
             next.files[i].received=true;break;
           }
-          await upload(settings.mode,row.id,i,file);next.files[i].received=true;break;
+          await upload(settings.mode,row.id,i,file,settings.phase);next.files[i].received=true;break;
         }catch{if(!navigator.onLine)break;}
       }
     }
@@ -177,7 +177,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     lock.current=true;setProgress("Checking your submission…");
     try{
       const id=pending.current.id;
-      const match=(await list(options.mode)).find(r=>r.id===id);
+      const match=await receiptFor(options,id);
       if(match) await accept(match,options);
       else setProblem("We couldn’t confirm your submission. Please try again using the same details.");
     }catch{setProblem("Unable to check yet. Please reconnect and try again.")}
@@ -209,7 +209,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
           intent,entry:entry+" · "+path,files:files.map(({name,size})=>({name,size,received:false})),
           ...attribution(),feedback:"",status:"New"};
       }
-      const row=await submit(opts.mode,pending.current,token,opts.mailReady===true&&!isolationTest.current);
+      const row=await submit(opts.mode,pending.current,token,opts.mailReady===true&&!isolationTest.current,opts.phase);
       await accept(row,opts);
     }catch{
       setToken("");setChallenge(c=>c+1);
@@ -223,17 +223,17 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   }
   async function respond(){
     if(!receipt||!mode||!feedback)return;
-    try{await update(mode,receipt.id,{feedback});setDone(true);setProblem("")}
+    try{await update(mode,receipt.id,{feedback},receipt.phase);setDone(true);setProblem("")}
     catch{setProblem("Your inquiry is saved. Feedback couldn’t be saved. Please try again.")}
   }
   if(receipt && options)return <div tabIndex={-1} ref={message} className="jl-receipt">
     <span className="jl-tick">✓</span><h2>Test inquiry saved</h2>
-    <p>{idLabel(receipt.id)} · {mode==="browser"?"This tab only":"Test database"} · {receipt.mail==="accepted"?"Notification accepted by Cloudflare for "+email:
+    <p>{receipt.reference||idLabel(receipt.id)} · {mode==="browser"?"This tab only":"Test database"} · {receipt.phase?"Preview only. No email sent":receipt.mail==="accepted"?"Notification accepted by Cloudflare for "+email:
       receipt.mail==="check"||receipt.mail==="failed"?"Check notification status in the test dashboard. Do not resubmit.":
       awaitingMail?"Sending one test notification to "+email+"…":receipt.mail==="waiting"?"Waiting for all attachments. No email sent yet.":"No email sent"}</p>
     {receipt.files.map(f=><p key={f.name+f.size}>{f.name} · {f.received?(mode==="browser"?"Checked locally":"Uploaded"):"Not uploaded"}</p>)}
-    {held&&<p>Held for review. No attachments were uploaded and no email was sent.</p>}
-    {missing&&!held&&!busy&&<><button className="jl-text" disabled={busy} onClick={async()=>{try{await sendFiles(receipt,options)}finally{setProgress("")}}}>Retry upload</button><p>For a live inquiry, send missing files to {email} with your reference.</p></>}
+    {held&&<p>{receipt.phase?"Held for review. Any uploaded files remain isolated.":"Held for review. No attachments were uploaded and no email was sent."}</p>}
+    {missing&&(!held||receipt.phase)&&!busy&&<><button className="jl-text" disabled={busy} onClick={async()=>{try{await sendFiles(receipt,options)}finally{setProgress("")}}}>Retry upload</button><p>For a live inquiry, email missing files to <a href={"mailto:"+email+"?subject="+encodeURIComponent(receipt.reference||idLabel(receipt.id))}>{email}</a> with your reference.</p></>}
     <p role="status">{progress}</p>
     {!done?<div className="jl-question">
       <h3>How did you first hear about Jinling?</h3><p>Optional · We’ll save your answer with this inquiry.</p>
@@ -262,11 +262,11 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
       <small>{uploadHint}</small>
       {files.map((f,i)=><div key={f.name+f.size}>{f.name} · {(f.size/1048576).toFixed(2)} MB <button type="button" disabled={busy} aria-label={"Remove "+f.name} onClick={()=>{setFiles(files.filter((_,j)=>j!==i));pending.current=null;setFileError("")}}>×</button></div>)}
       {!!total&&<small>{(total/1048576).toFixed(2)} / 10 MB</small>}
-      {fileError&&<p role="alert">{fileError} Files that weren’t added will not be sent.</p>}
+      {fileError&&<p role="alert">{fileError} Files that weren’t added will not be sent. You can email extra files to <a href={"mailto:"+email}>{email}</a>.</p>}
     </div>
     {options?.sitekey&&active&&<Challenge key={challenge} sitekey={options.sitekey} onToken={setToken}/>}
     {options?.locked?<p className="jl-error"><a className="jl-text" href="/inquiry-preview">连接云端测试库 / Unlock test workspace →</a></p>:
-    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.cloud?"Cloud D1 connected. Authorized preview admins can review new test submissions for 24 hours.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
+    <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.phase?"Cloud preview connected. Notifications are simulated. New records are shared with authorized admins for 24 hours.":options?.cloud?"Cloud D1 connected. Authorized preview admins can review new test submissions for 24 hours.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
     {problem&&<aside className="jl-error" role="alert">{problem}
       <div>{pending.current&&<button className="jl-text" type="button" onClick={checkReceipt}>Check status</button>}
       <button type="button" className="jl-text" onClick={copy}>{copied?"Copied":"Copy inquiry"}</button> <a className="jl-text" href={"mailto:"+email}>{email}</a></div></aside>}

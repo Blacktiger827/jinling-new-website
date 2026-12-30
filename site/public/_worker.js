@@ -54,7 +54,7 @@ async function staffAPI(request,env,url,parts){
   };
   if(route==="session" && method==="GET" && parts.length===2){
     const info=await session();
-    return answer({...info,sitekey:info.enabled?env.TEST_TURNSTILE_SITEKEY:""});
+    return answer({...info,phase:!!(info.authenticated&&env.INQUIRY_PHASE_LAB),sitekey:info.enabled?env.TEST_TURNSTILE_SITEKEY:""});
   }
   if(!service)return fail(403);
   if(method!=="GET" && (Number(request.headers.get("content-length")||10000)>4096 ||
@@ -102,6 +102,56 @@ async function staffAPI(request,env,url,parts){
   return fail(403);
 }
 
+// The phase-one service has no public route. Never trust role, owner, environment
+// or mail-mode headers sent by the client. The tester and admin cookies are distinct.
+async function phaseGateway(request,env,url,parts,authorized,session){
+  if(!env.INQUIRY_PHASE_LAB)return fail(403);
+  const [,scope,id,action,slot,extra]=parts,staff=scope==="staff",method=request.method;
+  if((!staff&&scope!=="visitor")||extra!==undefined||
+     (id&&!uuid.test(id))||(action&&(action!=="files"||!/^[012]$/.test(slot||""))))return fail(400);
+  if(!["GET","PATCH","POST","PUT"].includes(method))return fail(405);
+  const headers=new Headers({"X-Environment":"preview"});
+  if(staff){
+    if(!env.INQUIRY_STAFF_LAB||!["GET","PATCH"].includes(method))return fail(403);
+    const check=await env.INQUIRY_STAFF_LAB.fetch(url.origin+pathPrefix+"/staff/session",{
+      headers:{"X-Jinling-Preview":"1",Cookie:request.headers.get("cookie")||""}});
+    if(!check.ok||!(await check.json()).authenticated)return fail(403);
+    const staffCookie=(request.headers.get("cookie")||"").match(/(?:^|;\s*)__Host-jl_admin=([a-f0-9-]{72})/)?.[1];
+    if(!staffCookie)return fail(403);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(staffCookie));
+    const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+    const actor=await env.INQUIRY_TEST_DB.prepare("SELECT slot FROM preview_admin_sessions JOIN preview_admins USING(email) WHERE digest=? AND expires>? AND enabled=1").bind(key,Date.now()).first();
+    if(!actor)return fail(403);
+    headers.set("X-Actor","staff-"+actor.slot);
+  }else{
+    if(!authorized)return fail(403);
+    headers.set("X-Owner",session);
+  }
+  let body;
+  if(method==="PUT"){
+    if(staff||action!=="files"||Number(request.headers.get("content-length")||Infinity)>fileLimit)return fail(413);
+    body=await request.arrayBuffer();
+  }else if(method!=="GET"){
+    if(Number(request.headers.get("content-length")||Infinity)>40000)return fail(413);
+    const payload=await request.json();
+    if(method==="POST"){
+      if(staff||id||!valid(payload.row)||payload.website)return fail(400);
+      const token=payload.token;
+      if(typeof token!=="string"||!token||token.length>2048)return fail(403);
+      const verify=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+        method:"POST",body:new URLSearchParams({secret:env.TEST_TURNSTILE_SECRET,response:token}),
+        signal:AbortSignal.timeout(8000)});
+      const verdict=await verify.json();
+      if(!verdict.success||verdict.hostname!==url.hostname||verdict.action!=="inquiry")return fail(403);
+    }
+    body=JSON.stringify(method==="POST"?{row:payload.row}:payload);
+    headers.set("Content-Type","application/json");
+  }
+  const dest=new URL("https://inquiries.internal/"+parts.slice(1).join("/"));
+  if(!id&&url.searchParams.has("before"))dest.searchParams.set("before",url.searchParams.get("before"));
+  return env.INQUIRY_PHASE_LAB.fetch(dest.href,{method,headers,body});
+}
+
 async function inquiryAPI(request,env,url,ctx) {
   const {method}=request;
   if(!previewHost.test(url.hostname) || request.headers.get("X-Jinling-Preview")!=="1" ||
@@ -129,6 +179,7 @@ async function inquiryAPI(request,env,url,ctx) {
     return answer({ok:true},200,cookie(sid));
   }
   const authorized=lab && uuid.test(session||"") && !!await db.prepare("SELECT 1 FROM preview_sessions WHERE session=? AND expires>?").bind(session,Date.now()).first();
+  if(id==="phase")return lab?phaseGateway(request,env,url,parts,authorized,session):fail(403);
   const configured=!!(db && (local || authorized));
   const mailService=authorized && env.INQUIRY_MAIL_LAB;
   async function mailAvailable(){
@@ -142,7 +193,7 @@ async function inquiryAPI(request,env,url,ctx) {
     const headers=local && configured && !uuid.test(session||"")?cookie(crypto.randomUUID()):{};
     return answer({mode:configured?"database":"browser",locked:lab&&!authorized,cloud:!!authorized,
       whatsapp:(onLab || local) && /^[1-9]\d{7,14}$/.test(env.TEST_WHATSAPP||"")?env.TEST_WHATSAPP:"",
-      mailReady:await mailAvailable(),sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
+      phase:!!(authorized&&env.INQUIRY_PHASE_LAB),mailReady:env.INQUIRY_PHASE_LAB?false:await mailAvailable(),sitekey:authorized?env.TEST_TURNSTILE_SITEKEY:""},200,headers);
   }
   if (!configured || !uuid.test(session||"") || (id && !uuid.test(id))) return fail(403);
   if (method!=="PUT" && Number(request.headers.get("content-length"))>40000) return fail(413);

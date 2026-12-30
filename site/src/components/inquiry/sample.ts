@@ -14,6 +14,7 @@ function encodedHeader(text:string) {
   return parts.map(piece=>"=?UTF-8?B?"+base64(new TextEncoder().encode(piece))+"?=").join("\r\n ");
 }
 export function mailSubject(r:Inquiry) {
+  if(r.phase)return "[TEST] [Website Inquiry] "+(r.product||"General Inquiry")+" | "+r.country+" | "+r.reference;
   return "[TEST] "+(r.product||r.intent)+" | "+r.country+" | "+(r.company||r.name)+" | "+idLabel(r.id);
 }
 export async function saveSample(r:Inquiry){
@@ -23,7 +24,7 @@ export async function saveSample(r:Inquiry){
     "PREVIEW ONLY — no email was sent.","","Customer Requirements",r.message,"",
     "Customer Information","Name: "+r.name,"Email: "+r.email,"Company: "+(r.company||"—"),
     "Country / Region: "+r.country,"WhatsApp: "+(r.whatsapp||"—"),"Product: "+(r.product||"—"),
-    "Inquiry reference: "+idLabel(r.id),"",
+    "Inquiry reference: "+(r.reference||idLabel(r.id)),"",
     "Attachments: "+r.files.filter(f=>f.received).length+" of "+r.files.length+" received",
     ...r.files.map(f=>f.name+(f.received?" (attached)":" (missing)")),"",
     "Internal only","Entry: "+r.entry,"First source: "+r.first.channel,"Current source: "+r.current.channel,
@@ -41,7 +42,7 @@ export async function saveSample(r:Inquiry){
   for(const [index,file] of r.files.entries()){
     if(!file.received)continue;
     const ext=file.name.split(".").pop()?.toLowerCase()||"";
-    const response=await fetch(attachmentUrl(r.id,index),{headers:{"X-Jinling-Preview":"1"},cache:"no-store"});
+    const response=await fetch(attachmentUrl(r.phase?"phase/visitor/"+r.id:r.id,index),{headers:{"X-Jinling-Preview":"1"},cache:"no-store"});
     if(!response.ok||!types[ext])throw Error("Missing attachment");
     const bytes=new Uint8Array(await response.arrayBuffer());
     if(bytes.length!==file.size)throw Error("Size mismatch");
@@ -52,6 +53,6 @@ export async function saveSample(r:Inquiry){
   out.push("--"+boundary+"--","");
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([out.join("\r\n")],{type:"message/rfc822"}));
-  a.download=idLabel(r.id)+"-NOT-SENT.eml";
+  a.download=(r.reference||idLabel(r.id))+"-NOT-SENT.eml";
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
