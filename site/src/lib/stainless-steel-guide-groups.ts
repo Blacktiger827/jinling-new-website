@@ -49,6 +49,7 @@ export const stainlessSteelGuideCategorySections = [
     description:
       "Review standards, tolerances, MTCs, inspection routes, export documents, supplier checks, and buying controls before an order is released.",
     articleSlugs: [
+      "how-to-compare-stainless-steel-coil-quotes",
       "brazil-hot-rolled-stainless-steel-anti-dumping",
       "choose-stainless-steel-supplier-china",
       "food-grade-stainless-steel-certified-or-labeled",

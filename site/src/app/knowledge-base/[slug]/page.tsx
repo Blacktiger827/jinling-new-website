@@ -17,6 +17,7 @@ import {
   buildArticleSchema,
   buildFaqSchema,
   extractFaqEntries,
+  toAbsoluteUrl,
 } from "@/lib/structured-data";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -223,12 +224,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const content = await getContent("blog", slug);
   if (!content) return {};
+  const canonical = `/knowledge-base/${slug}`;
+  const title = content.seoTitle || content.title;
+  const description = content.seoDescription || content.description;
+  const images = content.heroImage
+    ? [{ url: toAbsoluteUrl(content.heroImage), alt: content.title }]
+    : undefined;
   return {
-    title: content.seoTitle || content.title,
-    description: content.description,
-    alternates: {
-      canonical: `/knowledge-base/${slug}`,
-    },
+    title: title.endsWith(" | Jinling") ? { absolute: title } : title,
+    description,
+    alternates: { canonical },
+    ...(content.seoDescription && {
+      openGraph: {
+        type: "article",
+        siteName: "Jinling Steel",
+        locale: "en_US",
+        url: canonical,
+        title: { absolute: title },
+        description,
+        images,
+        section: getGuideSectionForArticle(slug)?.label,
+      },
+      twitter: {
+        card: "summary_large_image" as const,
+        title: { absolute: title },
+        description,
+        images,
+      },
+    }),
   };
 }
 
@@ -317,6 +340,7 @@ export default async function KnowledgeBaseArticle({ params }: Props) {
           description: content.description,
           pageUrl: `/knowledge-base/${slug}`,
           type: "BlogPosting",
+          imageUrl: content.seoDescription ? content.heroImage : undefined,
           author: content.author,
           reviewedBy: content.reviewedBy,
           publishedAt: content.publishedAt,
