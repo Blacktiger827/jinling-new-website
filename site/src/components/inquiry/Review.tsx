@@ -92,7 +92,7 @@ function StaffPortal(){
       <h2>管理员登录</h2>
       {!session&&!error&&<p>正在检查登录状态…</p>}
       {session&&!session.enabled&&<div className="jr-note" role="status">预览账号已预留，邮箱验证完成后才能登录。当前不会发送验证码。</div>}
-      {session?.enabled&&<form key={String(verify)} onSubmit={signIn}>
+      {session?.enabled&&<form method="post" key={String(verify)} onSubmit={signIn}>
         {verify?<><p>如果邮箱已获授权，请在 10 分钟内输入本次收到的验证码。请勿转发验证码。</p>
           <label>邮箱验证码<input autoComplete="one-time-code" name="code" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6}/></label>
         </>:<><p>请用获授权的企业邮箱登录。临时测试码仅用于表单演练。</p>
@@ -197,7 +197,7 @@ function Dashboard({staff=false,phase=false,logout,signOutError}:{staff?:boolean
       {signOutError&&<p role="alert">{signOutError}</p>}</>:<>
     <header><div><small>JINLING  /  TEST WORKSPACE</small><h1>询盘测试中心</h1></div>
       <a href={formLink} className="jl-yellow">测试提交 →</a></header>
-    {locked&&<form className="jr-start" onSubmit={connect}>
+    {locked&&<form method="post" className="jr-start" onSubmit={connect}>
       <h3>连接金凌云端测试库</h3>
       <p>输入本机保存的临时测试码，再从本页打开表单。授权在本浏览器有效 24 小时。仅使用虚构资料和无敏感内容的测试文件。</p>
       <div className="jr-filters"><input name="access" type="password" autoComplete="off" placeholder="临时测试码" aria-label="临时测试码" maxLength={40} required/>

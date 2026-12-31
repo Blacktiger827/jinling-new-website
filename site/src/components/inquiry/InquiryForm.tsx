@@ -270,7 +270,7 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     <div className="jl-actions"><a href="/inquiry-preview" className="jl-text">Review test inquiry →</a>
     <button className="jl-text" disabled={busy} onClick={()=>{if(isolationTest.current){location.assign("/contact#pricing-request");return}started.current=false;opened.current=false;setReceipt(undefined);setDone(false);setFeedback("");setFiles([]);setFileError("");setProblem("");setToken("");setCopied(false)}}>New inquiry</button></div>
   </div>;
-  return <form ref={form} data-clarity-mask="true" onSubmit={send} onInput={startInput} onInvalid={e=>{if(form.current?.querySelector(":invalid")===e.target)hit("inquiry_form_error",entry,"validation")}} onChange={()=>{if(!lock.current){pending.current=null;setCopied(false)}}}>
+  return <form method="post" ref={form} data-clarity-mask="true" onSubmit={send} onInput={startInput} onInvalid={e=>{if(form.current?.querySelector(":invalid")===e.target)hit("inquiry_form_error",entry,"validation")}} onChange={()=>{if(!lock.current){pending.current=null;setCopied(false)}}}>
     {!inline&&<div className="jl-eyebrow">JINLING METALS</div>}<h2>{title}</h2>
     {options?.isolationTest&&<p className="jl-note" lang="zh-CN">隔离测试已填入虚构资料和 4 个示例链接。无需上传附件，点击 Send Inquiry 后可在「隔离审核」查看。</p>}
     {inline&&<div className="jl-tabs">{intents.map(t=><button key={t} type="button" disabled={busy} aria-pressed={t===intent} onClick={()=>{setIntent(t);pending.current=null}}>{t}</button>)}</div>}
@@ -290,13 +290,14 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
       {!!total&&<small>{(total/1048576).toFixed(2)} / 10 MB</small>}
       {fileError&&<p role="alert">{fileError} Files that weren’t added will not be sent. You can email extra files to <a href={"mailto:"+email}>{email}</a>.</p>}
     </div>
+    <noscript>Please enable JavaScript to submit this form or email {email}.</noscript>
     {options?.sitekey&&active&&<Challenge key={challenge} sitekey={options.sitekey} onToken={setToken}/>}
     {options?.locked?<p className="jl-error"><a className="jl-text" href="/inquiry-preview">连接云端测试库 / Unlock test workspace →</a></p>:
     <p className="jl-note">Preview · Use test data only. {mode==="browser"?"This tab only. Files checked locally.":options?.phase?"Cloud preview connected. Notifications are simulated. New records are shared with authorized admins for 24 hours.":options?.cloud?"Cloud D1 connected. Authorized preview admins can review new test submissions for 24 hours.":mode==="database"?"Isolated test storage.":""} {options?.mailReady?"One email test available. The next eligible inquiry with all files uploaded will be sent to "+email+". Use non-sensitive files only.":"No email sent."} <a href="/privacy-policy" target="_blank" rel="noreferrer">Privacy</a></p>}
     {problem&&<aside className="jl-error" role="alert">{problem}
       <div>{pending.current&&<button className="jl-text" type="button" onClick={checkReceipt}>Check status</button>}
       <button type="button" className="jl-text" onClick={copy}>{copied?"Copied":"Copy inquiry"}</button> <a className="jl-text" href={"mailto:"+email}>{email}</a></div></aside>}
-    <button className="jl-yellow jl-send" type="submit" disabled={busy||options?.locked}>{progress||(problem?"Try Again":"Send Inquiry")} <span aria-hidden="true">→</span></button>
+    <button className="jl-yellow jl-send" type="submit" disabled={busy||options?.locked||(!options&&!problem)}>{progress||(problem?"Try Again":options?"Send Inquiry":"Loading form…")} <span aria-hidden="true">→</span></button>
   </form>;
 }
 

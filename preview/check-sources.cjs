@@ -94,6 +94,11 @@ async function scenario(browser,width,prod=false){
  }finally{await context.close()}
 }
 (async()=>{
+ const html=fs.readFileSync(path.join(out,"contact.html"),"utf8");
+ const forms=html.match(/<form[^>]*data-clarity-mask[^>]*>/g),buttons=html.match(/<button[^>]*jl-send[^>]*>/g);
+ assert.equal(forms?.length,2);assert.equal(buttons?.length,2);
+ for(const form of forms)assert.match(form,/method="post"/);
+ for(const button of buttons)assert.match(button,/disabled/);
  const browser=await chromium.launch(browserOptions);
  try{for(const w of [1280,390])await scenario(browser,w);await scenario(browser,1280,true)}
  finally{await browser.close()}

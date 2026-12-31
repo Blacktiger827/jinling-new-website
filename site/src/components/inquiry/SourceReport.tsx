@@ -89,7 +89,7 @@ export function ManualEntry({refresh}:{refresh:()=>Promise<void>}){
   }
   return <details className="jr-start"><summary>补录已收到的邮件或 WhatsApp 询盘</summary>
     <p>仅供演练。用虚构资料填写，客户没有明确说明来源时保留未知。点击 WhatsApp 本身不计询盘。</p>
-    <form onSubmit={save} onChange={()=>{setNote("");id.current=""}}><fieldset disabled={busy} className="jr-selects">
+    <form method="post" onSubmit={save} onChange={()=>{setNote("");id.current=""}}><fieldset disabled={busy} className="jr-selects">
       <label>接收渠道<select name="via" value={medium} onChange={e=>setMedium(e.target.value)}><option value="Email">直接邮件</option><option>WhatsApp</option></select></label>
       {medium==="WhatsApp"&&<label>消息参考号（可选）<input name="waRef" placeholder="JL-WA-…" pattern="JL-WA-[A-Fa-f0-9]{12}" maxLength={18}/></label>}
       <label>国家或地区<input name="country" maxLength={150}/></label><label>产品<input name="product" maxLength={150}/></label>
