@@ -341,8 +341,9 @@ export function ContentPage({
         </p>
         <div
           className={`mt-5 grid gap-6 sm:grid-cols-2${
-            pageUrl === "/knowledge-base/brazil-hot-rolled-stainless-steel-anti-dumping"
-              ? " sm:[&>article:last-child]:flex sm:[&>article:last-child]:flex-col sm:[&>article:last-child>div]:grow sm:[&>article:last-child>div>h3]:grow"
+            pageUrl === "/knowledge-base/brazil-hot-rolled-stainless-steel-anti-dumping" ||
+            pageUrl === "/knowledge-base/how-to-compare-stainless-steel-coil-quotes"
+              ? " sm:gap-y-0 sm:[&>article]:row-span-4 sm:[&>article]:grid sm:[&>article]:grid-rows-subgrid sm:[&>article>div]:row-span-3 sm:[&>article>div]:grid sm:[&>article>div]:min-h-0 sm:[&>article>div]:grid-rows-subgrid sm:[&>article>div>a]:self-end"
               : ""
           }`}
         >

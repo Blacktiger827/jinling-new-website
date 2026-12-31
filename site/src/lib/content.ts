@@ -139,6 +139,7 @@ export interface ContentItem {
   slug: string;
   title: string;
   seoTitle?: string;
+  seoDescription?: string;
   description: string;
   category?: string;
   content: string; // raw markdown
@@ -270,6 +271,23 @@ export async function renderMarkdownToHtml(markdown: string): Promise<string> {
   renderedHtml = applyTableHtmlTransforms(renderedHtml);
   renderedHtml = applyYouTubeHtmlTransforms(renderedHtml);
   renderedHtml = applyLocalVideoHtmlTransforms(renderedHtml);
+  // Only explicitly marked local charts get an enlarged view.
+  let chartIndex = 0;
+  renderedHtml = renderedHtml.replace(
+    /<p><img src="(\/images\/blog\/[a-z0-9/-]+\.(?:png|webp|jpg))" alt="([^"]*)" title="Enlarge chart"><\/p>/g,
+    (_, src: string, alt: string) => {
+      const id = `guide-chart-${++chartIndex}`;
+      return `<p><button type="button" popovertarget="${id}" aria-label="Enlarge chart. ${alt}" class="block w-full cursor-zoom-in"><img class="m-0 w-full" src="${src}" alt="${alt}"></button></p>
+<div popover="auto" id="${id}" class="not-prose fixed inset-0 m-auto max-h-[92dvh] max-w-[96vw] overflow-auto bg-white backdrop:bg-black/80">
+  <button type="button" popovertarget="${id}" popovertargetaction="hide" class="sticky top-0 left-0 block cursor-pointer bg-brand-dark px-5 py-2 text-sm font-semibold text-white">Close</button>
+  <img loading="lazy" class="w-[min(1450px,95vw)] min-w-[740px] max-w-none" src="${src}" alt="${alt}">
+</div>`;
+    }
+  );
+  renderedHtml = renderedHtml.replace(
+    /<p><a href="(\/downloads\/[a-z0-9/-]+\.xlsx)">(Download [^<]+)<\/a><\/p>/g,
+    '<div class="not-prose my-8"><a href="$1" download class="inline-flex bg-brand-accent px-5 py-3.5 text-base leading-tight font-semibold text-brand-dark hover:bg-brand-accent-hover">$2</a></div>'
+  );
   renderedHtml = renderedHtml.replace(
     /<a href="(\/downloads\/[a-z0-9/-]+\.pdf)">(?=Download )/g,
     '<a href="$1" download>'
@@ -319,6 +337,7 @@ export function getContentList(subdir: string): ContentItem[] {
         slug,
         title,
         seoTitle,
+        seoDescription: data.seoDescription,
         description,
         category: normalizeCategoryValue(data.category, subdir, slug),
         heroImage: data.heroImage,
@@ -373,6 +392,7 @@ export async function getContent(
     slug,
     title,
     seoTitle,
+    seoDescription: data.seoDescription,
     description,
     category: normalizeCategoryValue(data.category, subdir, slug),
     heroImage: data.heroImage,

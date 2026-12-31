@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 export const guideCoverBySlug: Record<string, string> = {
+  "how-to-compare-stainless-steel-coil-quotes":
+    "/images/blog/how-to-compare-stainless-steel-coil-quotes/cover-clean.jpg",
   "brazil-hot-rolled-stainless-steel-anti-dumping":
     "/images/blog/brazil-hot-rolled-stainless-steel-anti-dumping/brazil-hrss-cover-clean.jpg",
   "8k-vs-10k-vs-12k-mirror-stainless-steel":
@@ -43,6 +45,16 @@ export const guideCoverImageClassBySlug: Record<string, string> = {
 };
 
 export function getGuidePosterTitle(slug: string, title: string): ReactNode {
+  if (slug === "how-to-compare-stainless-steel-coil-quotes") {
+    return (
+      <span className="block text-[min(1em,6.65vw)] leading-[0.95]">
+        <span className="block">How to Compare</span>
+        <span className="mt-[0.17em] block text-[0.78em]">Stainless Steel Coil Quotes</span>
+        <span className="mt-[0.18em] block text-[0.72em]">Beyond Price per Tonne</span>
+      </span>
+    );
+  }
+
   if (slug === "brazil-hot-rolled-stainless-steel-anti-dumping") {
     return (
       <span className="block text-[min(1em,6.2vw)] leading-[0.95]">
