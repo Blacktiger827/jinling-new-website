@@ -93,7 +93,7 @@ Ask what it would cost to rewind an overweight coil into lighter ones. If you al
 
 At the same net weight, width and density, strip length varies inversely with thickness. A coil averaging 1.02 mm gives about **1.96% less length** than one averaging 1.00 mm. The calculation is 1 − (1.00 ÷ 1.02), before trim and rejects.
 
-Check both thicknesses against the drawing and agreed tolerance first. For an estimate using your own dimensions, try the [Waelzholz coil calculator](https://www.waelzholz.com/en/steel-materials/coil-calculator).
+Check both thicknesses against the drawing and agreed tolerances first. If both meet your requirements, ask each supplier how many metres of strip you can expect per tonne. Divide the quoted price per tonne by that figure to compare your actual material cost per metre before trimming and rejects.
 
 ## How do you compare FOB and CIF quotes?
 
