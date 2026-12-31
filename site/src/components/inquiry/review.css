@@ -70,3 +70,15 @@
   .jr nav:has(button:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
   .jr nav:has(button:nth-child(6)) button{border-bottom:1px solid #ffffff20}
 }
+
+.jr-selects{display:flex;align-items:end;flex-wrap:wrap;gap:16px;margin:16px 0;min-width:0}
+.jr-selects label{display:grid;gap:4px;min-width:0;max-width:100%}
+.jr-selects input,.jr-selects select{width:100%;min-width:0}
+.jr-selects button{padding:10px 16px}
+.jr .jr-breakdown strong{font-size:26px}
+.jr button.jr-bar{width:100%;text-align:left;padding:6px 8px;margin:3px 0}
+.jr button.jr-bar:hover,.jr button.jr-bar[aria-pressed=true]{background:#fff8df}
+.jr .jr-track{background:#f3f4f5}
+.jr summary{cursor:pointer;font-weight:600}
+.jr-event,.jr-drill>div{border-top:1px solid #dae0e2;padding:10px 0}
+@media(max-width:680px){.jr-selects label{width:100%}.jr-breakdown div{font-size:13px;padding:9px}.jr .jr-breakdown strong{font-size:21px}}

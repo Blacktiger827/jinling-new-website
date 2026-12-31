@@ -56,6 +56,7 @@ export async function summary(e,now){
  return {...Object.fromEntries(Object.keys(counts).map(k=>[k,number(counts,k)])),mail:mail.n,problems:problems.map(p=>p.name)};
 }
 async function purge(e,now){
+ await run(e,"DELETE FROM iq_wa WHERE expires<=?",now);
  const cutoff=e.MODE==="preview"?now-day:0;
  const overdue=await all(e,"SELECT id FROM iq WHERE (created<? OR (held IS NOT NULL AND held<=?) OR trashed<=?) LIMIT 12",cutoff,now-30*day,now-7*day);
  for(const {id} of overdue){
@@ -77,7 +78,7 @@ async function rollup(e,now){
  // Only broad classifications: no free-text campaign, product or customer values.
  const month=new Date(now+8*3600000).toISOString().slice(0,7);
  await run(e,"INSERT OR REPLACE INTO iq_rollup(month,source,product,total) SELECT ?, "+
-   "CASE json_extract(data,'$.first.channel') WHEN 'Google Organic' THEN 'Google' WHEN 'ChatGPT' THEN 'ChatGPT' WHEN 'Not tracked' THEN 'Not tracked' ELSE 'Other' END, "+
+   "CASE replace(json_extract(data,'$.first.channel'),' (UTM)','') WHEN 'Google Organic' THEN 'Google' WHEN 'Google AI (UK)' THEN 'Google AI' WHEN 'ChatGPT' THEN 'ChatGPT' WHEN 'Not tracked' THEN 'Not tracked' ELSE 'Other' END, "+
    "CASE json_extract(data,'$.product') WHEN 'Stainless Steel Coil' THEN 'Coil' WHEN 'Stainless Steel Sheet' THEN 'Sheet' ELSE 'Other' END, count(*) FROM iq "+
    "WHERE status IN ('New','Valid') AND trashed IS NULL AND strftime('%Y-%m',created/1000,'unixepoch','+8 hours')=? GROUP BY 2,3",month,month);
 }
@@ -106,6 +107,12 @@ export async function maintenance(e,now){
  if(local.getUTCMinutes()%5===0){
    const m=await first(e,"SELECT count(*) n FROM iq_jobs WHERE state IN ('check','failed') AND updated>?",now-15*minute);
    await health(e,"mail",m.n<3,now);
+   // Watch repeated technical failures only. A refusal, unknown referrer or
+   // unanswered feedback question never counts as a technical fault.
+   const recent=await all(e,"SELECT json_extract(data,'$.diagnostic') issue FROM iq WHERE created>? "+
+     "AND trashed IS NULL AND status IN ('New','Valid') AND json_extract(data,'$.consent')='all' "+
+     "AND json_extract(data,'$.via') IS NULL ORDER BY created DESC LIMIT 3",now-day);
+   if(recent.length===3)await health(e,"attribution",!recent.every(r=>r.issue==="storage"||r.issue==="missing"),now);
  }
  if(hour<9)return;
  await once(e,"daily-"+date,now,async()=>{

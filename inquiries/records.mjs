@@ -1,7 +1,8 @@
-import {all,first,run,sql,day,minute,uuid,json,fail,held,ref,hash,log,safeSource,reviewAt} from "./common.mjs";
+import {all,first,run,sql,day,minute,uuid,json,fail,held,ref,hash,log,safeSource,safePath,reviewAt} from "./common.mjs";
 import {upload,download,manifest} from "./objects.mjs";
 import {job,pump,reconcile} from "./mail.mjs";
 const fields=["name","email","country","product","company","whatsapp","message","entry","intent"];
+const answers=["Google Search","Google AI Overview / AI Mode","ChatGPT","Gemini, Perplexity or other AI","Business referral","Other","Not sure"];
 const allowed=["New","Valid","Quarantined","Spam","Duplicate","Possible duplicate"];
 function valid(r){
  return r&&uuid.test(r.id)&&fields.every(k=>typeof r[k]==="string"&&r[k].length<=(k==="message"?5000:254))&&
@@ -36,6 +37,7 @@ async function submit(e,request,owner,ctx){
  data.date=new Date(now).toISOString();
  data.consent=["all","essential"].includes(r.consent)?r.consent:"unset";
  data.first=safeSource(r.first,data.consent);data.current=safeSource(r.current,data.consent);
+ data.diagnostic=data.consent==="all"&&["storage","missing"].includes(r.diagnostic)?r.diagnostic:"";
  data.feedback="";data.files=r.files.map(({name,size})=>({name,size}));
  const fp=await hash(JSON.stringify([r.email.trim().toLowerCase(),r.product.trim().toLowerCase(),
    r.message.trim().replace(/\s+/g," "),data.files]));
@@ -60,7 +62,7 @@ async function modify(e,row,request,ctx,staff){
  const {status,action,feedback,version}=await request.json();
  const now=Date.now(),id=row.id;
  if(!staff){
-   if(typeof feedback!=="string"||feedback.length>70||row.created<now-60*minute)return fail(403);
+   if(!answers.includes(feedback)||row.created<now-60*minute)return fail(403);
    await run(e,"UPDATE iq SET data=json_set(data,'$.feedback',?) WHERE id=? AND trashed IS NULL",feedback,id);
    return json({ok:true});
  }
@@ -75,7 +77,7 @@ async function modify(e,row,request,ctx,staff){
  else if(action==="contact"){change="contact=?";values=[now]}
  else if(action==="resend"&&!held(row.status)&&row.status!=="Duplicate"){
    const last=JSON.parse(row.mail||"null");
-   if(!last||!["failed","check","cancelled","simulation"].includes(last.state))return fail(409);
+   if(JSON.parse(row.data).via||!last||!["failed","check","cancelled","simulation"].includes(last.state))return fail(409);
    change="reviewed=?";values=[now];notify=true;
  }else if(allowed.includes(status)&&row.status!==status){
    const h=held(status);
@@ -92,7 +94,7 @@ async function modify(e,row,request,ctx,staff){
    if(held(status))ops.push(sql(e,"UPDATE iq_files SET held=1,expires=? WHERE id=? AND removed IS NULL"+guard,
      e.MODE==="preview"?row.created+day:(row.held||now)+30*day,id,id,token));
  }
- if(notify){
+ if(notify&&!JSON.parse(row.data).via){
    ops.push(sql(e,"INSERT OR IGNORE INTO iq_jobs(job,id,kind,state,due,updated,text_only) SELECT ?,id,?,'pending',?,?,? FROM iq WHERE id=? AND token=?",
      id+":manual:"+version,action==="resend"?"resend":"release",now,now,Number(held(row.status)),id,token));
  }
@@ -100,6 +102,37 @@ async function modify(e,row,request,ctx,staff){
  const [result]=await e.DB.batch(ops);
  if(!result.meta.changes)return fail(409);
  if(notify)ctx.waitUntil(pump(e,id));
+ return json({ok:true});
+}
+const waPattern=/^JL-WA-[A-F0-9]{12}$/;
+async function click(e,req,owner,now){
+ const v=await req.json();
+ if(!waPattern.test(v.ref)||v.consent!=="all"||!safePath(v.page))return fail(400);
+ const k=await hash("wa/"+owner+"/"+Math.floor(now/(10*minute)));
+ const limit=await first(e,"INSERT INTO iq_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET n=n+1 RETURNING n",k,now);
+ if(limit.n>20)return fail(429);
+ const data={first:safeSource(v.first,v.consent),current:safeSource(v.current,v.consent),page:safePath(v.page)};
+ await run(e,"INSERT OR IGNORE INTO iq_wa VALUES(?,?,?,?)",v.ref,now,now+(e.MODE==="preview"?1:30)*day,JSON.stringify(data));
+ return json({ok:true});
+}
+async function manual(e,req,now){
+ const v=await req.json(),actor=req.headers.get("X-Actor");
+ if(!actor||!uuid.test(v.id)||!["Email","WhatsApp"].includes(v.via)||
+    (v.waRef&&(v.via!=="WhatsApp"||!waPattern.test(v.waRef)))||(v.feedback&&!answers.includes(v.feedback)))return fail(400);
+ if(!["name","country","product","message"].every(k=>typeof v[k]==="string"&&v[k].length<=(k==="message"?5000:150))||!v.message.trim())return fail(400);
+ const linked=v.waRef?await first(e,"SELECT * FROM iq_wa WHERE ref=? AND expires>?",v.waRef,now):null;
+ if(v.waRef&&!linked)return fail(404);
+ const source=linked?JSON.parse(linked.data):null;
+ const data={name:v.name.trim()||"—",country:v.country.trim()||"—",product:v.product.trim(),email:"",company:"",whatsapp:"",
+   intent:"Manual",via:v.via,entry:v.via+(source?" · "+source.page:""),message:v.message.trim(),files:[],date:new Date(now).toISOString(),
+   first:source?.first||safeSource(),current:source?.current||safeSource(),consent:source?"all":"offline",feedback:v.feedback||"",
+   ...(linked?{waRef:v.waRef,clickedAt:new Date(linked.created).toISOString()}:{})};
+ const [saved]=await e.DB.batch([
+   sql(e,"INSERT OR IGNORE INTO iq(id,owner,created,contact,fingerprint,status,data) VALUES(?,?,?,?,?,'New',?)",
+     v.id,"staff:"+actor,now,now,await hash("manual/"+v.id),JSON.stringify(data)),
+   sql(e,"INSERT INTO iq_log(at,action,ref,actor) SELECT ?,'manual',id,? FROM iq WHERE id=? AND changes()=1",now,actor,v.id)
+ ]);
+ if(!saved.meta.changes&&!await first(e,"SELECT id FROM iq WHERE id=? AND owner=?",v.id,"staff:"+actor))return fail(409);
  return json({ok:true});
 }
 export async function records(e,req,ctx){
@@ -111,6 +144,10 @@ export async function records(e,req,ctx){
  if(!staff&&!uuid.test(raw||""))return fail(403);
  const owner=staff?null:await hash(raw);
  const now=Date.now();
+ if(method==="POST"&&!action&&!slot){
+   if(id==="whatsapp"&&!staff)return click(e,req,owner,now);
+   if(id==="manual"&&staff)return manual(e,req,now);
+ }
  if(!id&&method==="POST"&&!staff)return submit(e,req,owner,ctx);
  if(!id&&method==="GET"){
    const cursor=Number(url.searchParams.get("before")||Number.MAX_SAFE_INTEGER);

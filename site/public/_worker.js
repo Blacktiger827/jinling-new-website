@@ -107,12 +107,13 @@ async function staffAPI(request,env,url,parts){
 async function phaseGateway(request,env,url,parts,authorized,session){
   if(!env.INQUIRY_PHASE_LAB)return fail(403);
   const [,scope,id,action,slot,extra]=parts,staff=scope==="staff",method=request.method;
+  const extraPost=method==="POST"&&parts.length===3&&(staff?id==="manual":id==="whatsapp");
   if((!staff&&scope!=="visitor")||extra!==undefined||
-     (id&&!uuid.test(id))||(action&&(action!=="files"||!/^[012]$/.test(slot||""))))return fail(400);
+     (id&&!extraPost&&!uuid.test(id))||(action&&(action!=="files"||!/^[012]$/.test(slot||""))))return fail(400);
   if(!["GET","PATCH","POST","PUT"].includes(method))return fail(405);
   const headers=new Headers({"X-Environment":"preview"});
   if(staff){
-    if(!env.INQUIRY_STAFF_LAB||!["GET","PATCH"].includes(method))return fail(403);
+    if(!env.INQUIRY_STAFF_LAB||(!extraPost&&!["GET","PATCH"].includes(method)))return fail(403);
     const check=await env.INQUIRY_STAFF_LAB.fetch(url.origin+pathPrefix+"/staff/session",{
       headers:{"X-Jinling-Preview":"1",Cookie:request.headers.get("cookie")||""}});
     if(!check.ok||!(await check.json()).authenticated)return fail(403);
@@ -134,7 +135,7 @@ async function phaseGateway(request,env,url,parts,authorized,session){
   }else if(method!=="GET"){
     if(Number(request.headers.get("content-length")||Infinity)>40000)return fail(413);
     const payload=await request.json();
-    if(method==="POST"){
+    if(method==="POST"&&!extraPost){
       if(staff||id||!valid(payload.row)||payload.website)return fail(400);
       const token=payload.token;
       if(typeof token!=="string"||!token||token.length>2048)return fail(403);
@@ -144,7 +145,7 @@ async function phaseGateway(request,env,url,parts,authorized,session){
       const verdict=await verify.json();
       if(!verdict.success||verdict.hostname!==url.hostname||verdict.action!=="inquiry")return fail(403);
     }
-    body=JSON.stringify(method==="POST"?{row:payload.row}:payload);
+    body=JSON.stringify(method==="POST"&&!extraPost?{row:payload.row}:payload);
     headers.set("Content-Type","application/json");
   }
   const dest=new URL("https://inquiries.internal/"+parts.slice(1).join("/"));

@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { BasicAnalytics } from "@/components/analytics/BasicAnalytics";
 import { ClarityAnalytics } from "@/components/analytics/ClarityAnalytics";
 import entries from "./entries.json";
+import { hit,receiptHit,whatsApp } from "./events";
+import { clearTracking,pref } from "./sources";
 import { attribution, choices, config, email, fileOK, idLabel, list, maxBytes, readConsent,
   receiptFor, recordVisit, setPreference, submit, update, upload, type Config, type Inquiry } from "./preview";
 
@@ -70,6 +72,27 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   const lock=useRef(false);
   const pending=useRef<Inquiry|null>(null);
   const form=useRef<HTMLFormElement>(null);
+  const started=useRef(false),opened=useRef(false);
+  function startInput(){
+    if(!started.current&&readConsent()==="all"){
+      started.current=true;
+      if(inline&&!opened.current){hit("inquiry_form_open",entry);opened.current=true}
+      hit("inquiry_form_start",entry);
+    }
+  }
+  useEffect(()=>{
+    if(!inline||!form.current)return;
+    const observer=new IntersectionObserver(([e])=>{
+      if(e.isIntersecting&&!opened.current&&readConsent()==="all"){
+        hit("inquiry_form_open","Contact Us");opened.current=true;
+      }
+    });
+    const node=form.current;
+    const accepted=()=>{if(!opened.current&&readConsent()==="all"){hit("inquiry_form_open","Contact Us");opened.current=true}};
+    node.addEventListener("jl-consented",accepted);
+    observer.observe(node);
+    return ()=>{observer.disconnect();node.removeEventListener("jl-consented",accepted)};
+  },[inline]);
   const isolationTest=useRef(false);
   const message=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -161,9 +184,10 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
       }
     }
     setReceipt(next);
-    if(next.files.every(f=>f.received))setFiles([]);
+    if(next.files.every(f=>f.received))setFiles([]);else hit("inquiry_upload_error",entry,"upload");
   }
   async function accept(row:Inquiry,settings:Config){
+    receiptHit(row,entry);
     pending.current=null;setProblem("");setReceipt(row);
     requestAnimationFrame(()=>{
       message.current?.focus({preventScroll:true});
@@ -191,28 +215,30 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   async function send(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(lock.current)return;
-    if(!navigator.onLine){setProblem("You’re offline. Your details are still here. Please reconnect and try again.");return}
+    if(!navigator.onLine){hit("inquiry_form_error",entry,"offline");setProblem("You’re offline. Your details are still here. Please reconnect and try again.");return}
     const data=new FormData(event.currentTarget);
     const v=(name:string)=>String(data.get(name)||"").trim();
     if(v("website"))return;
     if(!v("name")||!v("country")||!v("message")||!/^\S+@[^\s@]+\.[^\s@]+$/.test(v("email"))){
-      setProblem("Please check your name, email, country and message.");return;
+      hit("inquiry_form_error",entry,"validation");setProblem("Please check your name, email, country and message.");return;
     }
     lock.current=true;setProgress("Sending…");setProblem("");
     try{
       const opts=options||await getSettings();setOptions(opts);
       if(opts.locked){setProblem("Please unlock the test database in the review panel before submitting.");return}
-      if(opts.sitekey&&!token){setProblem("Please complete the security check and try again.");return}
+      if(opts.sitekey&&!token){hit("inquiry_form_error",entry,"challenge");setProblem("Please complete the security check and try again.");return}
+      recordVisit();
       if(!pending.current){
         pending.current={id:crypto.randomUUID(),date:new Date().toISOString(),name:v("name"),email:v("email"),
           country:v("country"),company:v("company"),whatsapp:v("whatsapp"),product:v("product"),message:v("message"),
           intent,entry:entry+" · "+path,files:files.map(({name,size})=>({name,size,received:false})),
           ...attribution(),feedback:"",status:"New"};
       }
+      if(readConsent()!=="all")Object.assign(pending.current,attribution());
       const row=await submit(opts.mode,pending.current,token,opts.mailReady===true&&!isolationTest.current,opts.phase);
       await accept(row,opts);
     }catch{
-      setToken("");setChallenge(c=>c+1);
+      hit("inquiry_form_error",entry,"unconfirmed");setToken("");setChallenge(c=>c+1);
       setProblem("We couldn’t confirm your submission. Your details are still here. Check the status before trying again.");
     }finally{setProgress("");lock.current=false}
   }
@@ -223,8 +249,8 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
   }
   async function respond(){
     if(!receipt||!mode||!feedback)return;
-    try{await update(mode,receipt.id,{feedback},receipt.phase);setDone(true);setProblem("")}
-    catch{setProblem("Your inquiry is saved. Feedback couldn’t be saved. Please try again.")}
+    try{await update(mode,receipt.id,{feedback},receipt.phase);hit("inquiry_feedback",entry);setDone(true);setProblem("")}
+    catch{hit("inquiry_form_error",entry,"feedback");setProblem("Your inquiry is saved. Feedback couldn’t be saved. Please try again.")}
   }
   if(receipt && options)return <div tabIndex={-1} ref={message} className="jl-receipt">
     <span className="jl-tick">✓</span><h2>Test inquiry saved</h2>
@@ -242,9 +268,9 @@ function Form({path,inline=false,entry="Request",active=true}:{path:string;inlin
     </div>:feedback?<p>Thank you for your feedback.</p>:null}
     {problem&&<p role="alert">{problem}</p>}
     <div className="jl-actions"><a href="/inquiry-preview" className="jl-text">Review test inquiry →</a>
-    <button className="jl-text" disabled={busy} onClick={()=>{if(isolationTest.current){location.assign("/contact#pricing-request");return}setReceipt(undefined);setDone(false);setFeedback("");setFiles([]);setFileError("");setProblem("");setToken("");setCopied(false)}}>New inquiry</button></div>
+    <button className="jl-text" disabled={busy} onClick={()=>{if(isolationTest.current){location.assign("/contact#pricing-request");return}started.current=false;opened.current=false;setReceipt(undefined);setDone(false);setFeedback("");setFiles([]);setFileError("");setProblem("");setToken("");setCopied(false)}}>New inquiry</button></div>
   </div>;
-  return <form ref={form} data-clarity-mask="true" onSubmit={send} onChange={()=>{if(!lock.current){pending.current=null;setCopied(false)}}}>
+  return <form ref={form} data-clarity-mask="true" onSubmit={send} onInput={startInput} onInvalid={e=>{if(form.current?.querySelector(":invalid")===e.target)hit("inquiry_form_error",entry,"validation")}} onChange={()=>{if(!lock.current){pending.current=null;setCopied(false)}}}>
     {!inline&&<div className="jl-eyebrow">JINLING METALS</div>}<h2>{title}</h2>
     {options?.isolationTest&&<p className="jl-note" lang="zh-CN">隔离测试已填入虚构资料和 4 个示例链接。无需上传附件，点击 Send Inquiry 后可在「隔离审核」查看。</p>}
     {inline&&<div className="jl-tabs">{intents.map(t=><button key={t} type="button" disabled={busy} aria-pressed={t===intent} onClick={()=>{setIntent(t);pending.current=null}}>{t}</button>)}</div>}
@@ -292,7 +318,7 @@ export function InquiryTools(){
   const [entry,setEntry]=useState("");
   const [notice,setNotice]=useState(false);
   const [consent,setConsent]=useState("");
-  const [whats,setWhats]=useState("");
+  const [contact,setContact]=useState<Config>();
   const [tip,setTip]=useState(false);
   useEffect(()=>{
     const d=dialog.current;
@@ -304,22 +330,39 @@ export function InquiryTools(){
     const timer=setTimeout(()=>{
       setConsent(readConsent());setNotice(!readConsent()||location.hash==="#cookie-settings");
       if(path!=="/inquiry-preview")recordVisit();
-      getSettings().then(c=>setWhats(c.whatsapp)).catch(()=>{});
+      getSettings().then(setContact).catch(()=>{});
     },0);
     function click(e:MouseEvent){
       if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
       const a=e.target instanceof Element?e.target.closest("a"):null;
       if(!a)return;
       if(a.getAttribute("href")==="#cookie-settings"){e.preventDefault();setNotice(true);return}
+      if(a.protocol==="mailto:")hit("email_click","Email");
       if(!a.hasAttribute("data-inquiry-request"))return;
+      hit("request_button_click","Request");hit("inquiry_form_open","Request");
       e.preventDefault();e.stopPropagation();setEntry(a.textContent?.trim()||"Request");d?.showModal();if(d)d.scrollTop=0;
     }
     document.addEventListener("click",click,true);
     return ()=>{view.disconnect();document.body.removeAttribute("data-contact-visible");clearTimeout(timer);document.removeEventListener("click",click,true);d?.close()};
   },[path]);
+  useEffect(()=>{
+    function sync(event:StorageEvent){
+      if(event.key!==pref&&event.key!==null)return;
+      const value=readConsent();
+      setConsent(value);setNotice(!value);
+      if(value==="all")recordVisit();
+      else{
+        clearTracking();
+        if(window.jinlingAnalyticsInitialized||window.jinlingClarityInitialized)location.reload();
+      }
+    }
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[]);
   function choose(all:boolean){
     const reload=consent==="all"&&!all&&location.hostname==="www.jinlingmetals.com";
     setPreference(all);setConsent(readConsent());setNotice(false);
+    if(all&&document.body.hasAttribute("data-contact-visible"))document.querySelector(".jl-contact form")?.dispatchEvent(new Event("jl-consented"));
     if(location.hash==="#cookie-settings")history.replaceState(null,"",path);
     if(reload)location.reload();
   }
@@ -328,10 +371,10 @@ export function InquiryTools(){
     {consent==="all"&&<><BasicAnalytics/><ClarityAnalytics/></>}
     <div className="jl-float">
       {tip&&<div role="status">WhatsApp number pending. Use the envelope to test the inquiry form.<button onClick={()=>setTip(false)} aria-label="Close message">×</button></div>}
-      <button type="button" aria-label="WhatsApp" className="jl-wa" onClick={()=>whats?window.open("https://wa.me/"+whats,"_blank","noopener,noreferrer"):setTip(!tip)}>
+      <button type="button" aria-label="WhatsApp" className="jl-wa" onClick={()=>contact?.whatsapp?whatsApp(contact.whatsapp,contact):setTip(!tip)}>
         <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16 2a13.6 13.6 0 0 0-11.8 20.4L2.3 30l7.8-2a13.6 13.6 0 1 0 5.9-26Zm0 2.4a11.2 11.2 0 1 1-5.7 20.9l-4.7 1.2L6.8 22A11.2 11.2 0 0 1 16 4.4Z"/><path d="M11.3 9.1c-.5 0-1 .3-1.4.8-2.2 2.5-.6 5.4 1.5 8 2.6 3.1 6 4.9 8.4 4.6 1.5-.2 3.1-1.5 3.1-3.3 0-.5-2.9-1.9-3.6-2.1-.5-.1-.8 0-1.1.4l-1.3 1.4c-2-.7-4-2.6-4.8-4.2l1.1-1.4c.3-.4.3-.7.1-1.2l-1.1-2.6c-.2-.4-.5-.4-.9-.4Z"/></svg>
       </button>
-      <button type="button" aria-label="Send an inquiry" aria-haspopup="dialog" onClick={()=>{setTip(false);setEntry("Floating email");dialog.current?.showModal();if(dialog.current)dialog.current.scrollTop=0}}>
+      <button type="button" aria-label="Send an inquiry" aria-haspopup="dialog" onClick={()=>{hit("floating_inquiry_click","Floating email");hit("inquiry_form_open","Floating email");setTip(false);setEntry("Floating email");dialog.current?.showModal();if(dialog.current)dialog.current.scrollTop=0}}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
       </button>
     </div>

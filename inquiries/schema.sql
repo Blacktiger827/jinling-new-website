@@ -42,3 +42,10 @@ CREATE TABLE IF NOT EXISTS iq_rollup (
 CREATE TABLE IF NOT EXISTS iq_erased (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS iq_limits (key TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS iq_limits_at ON iq_limits(at);
+
+-- A click is never itself an inquiry. Staff can link a received message once.
+CREATE TABLE IF NOT EXISTS iq_wa (
+ ref TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data))
+);
+CREATE INDEX IF NOT EXISTS iq_wa_expires ON iq_wa(expires);
+CREATE UNIQUE INDEX IF NOT EXISTS iq_wa_link ON iq(json_extract(data,'$.waRef')) WHERE json_extract(data,'$.waRef') IS NOT NULL;

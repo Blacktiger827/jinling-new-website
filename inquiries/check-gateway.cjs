@@ -52,6 +52,24 @@ async function main(){
   assert.deepEqual(Buffer.from(await (await api("phase/staff"+file,mock)).arrayBuffer()),image);
   await api("phase/staff/"+row.id,mock,{version:record.version,status:"Valid"},"PATCH");
   assert.equal((await db.prepare("SELECT actor FROM iq_log WHERE action='status.Valid'").first()).actor,"staff-1");
+  const ref="JL-WA-ABCDEF123456",tap={ref,page:"/products/stainless-steel-coil?buyer=private",consent:"all",
+    first:{channel:"ChatGPT",page:"/knowledge-base/test?private=1",signal:"referrer"},current:{channel:"Google Organic",page:"/contact"}};
+  const manual={id:crypto.randomUUID(),name:"Example",product:"Coil",country:"Brazil",message:"[TEST] received",via:"WhatsApp",waRef:ref,feedback:"Google Search"};
+  await api("phase/staff/manual",cookie,manual,"POST",403);
+  await api("phase/visitor/whatsapp",cookie,{...tap,consent:"essential"},"POST",400);
+  await api("phase/visitor/whatsapp",cookie,tap);
+  assert.equal((await db.prepare("SELECT count(*) n FROM iq").first()).n,1);
+  await api("phase/staff/manual",mock,manual);
+  await api("phase/staff/manual",mock,{...manual,id:crypto.randomUUID()},"POST",409);
+  const wa=await (await api("phase/staff/"+manual.id,mock)).json();
+  assert.equal(wa.first.channel,"ChatGPT");assert.equal(wa.current.channel,"Google Organic");assert.equal(wa.feedback,"Google Search");
+  assert(!JSON.stringify(wa).includes("private"));
+  await api("phase/visitor/"+manual.id,cookie,null,"GET",404);
+  const direct={...manual,id:crypto.randomUUID(),waRef:"",via:"Email",feedback:"ChatGPT"};
+  await api("phase/staff/manual",mock,direct);
+  assert.equal((await (await api("phase/staff/"+direct.id,mock)).json()).first.channel,"Not tracked");
+  assert.equal((await db.prepare("SELECT count(*) n FROM iq_jobs").first()).n,1);
+  console.log("PASS consent, private WhatsApp correlation, no click-as-lead, unique match, manual email independent, no new email job");
   await db.prepare("UPDATE preview_admins SET enabled=0").run();
   await api("phase/staff",mock,null,"GET",403);
   console.log("PASS Pages + service binding, anonymous denial, challenge, receipt, private attachment, actual staff slot, revocation");

@@ -20,10 +20,17 @@ export function config(e){
  if(e.MODE==="preview"&&(e.INFO_ONLY||e.ALERTS))throw Error("Unexpected mail binding");
  if(e.MODE==="live"&&e.LAB_CHUNKS)throw Error("Preview storage forbidden");
 }
+const channels=["ChatGPT","Gemini","Perplexity","Claude","Copilot","DeepSeek","Grok","Google Organic","Bing Organic"];
+const known=new Set([...channels,...channels.map(c=>c+" (UTM)"),"Google AI (UK)","Paid","Other campaign","Email campaign","Other referral","Direct / Unknown"]);
+export function safePath(p){
+ if(typeof p!=="string")return "";
+ const path=p.split(/[?#]/)[0];
+ return path.length<=180&&/^\/(?:[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*\/?)?$/.test(path)?path:"";
+}
 export function safeSource(s,consent){
- if(consent!=="all"||typeof s?.channel!=="string"||typeof s.page!=="string")return {channel:"Not tracked",page:""};
- const channel=s.channel.replace(/[\x00-\x1f]/g,"").slice(0,70);
- return {channel:channel||"Direct / Unknown",page:s.page.split(/[?#]/)[0].slice(0,180)};
+ if(consent!=="all"||!known.has(s?.channel))return {channel:"Not tracked",page:""};
+ return {channel:s.channel,page:safePath(s.page),signal:["ad","utm","googsrc","referrer","none"].includes(s.signal)?s.signal:"",
+   referrer:known.has(s.referrer)?s.referrer:""};
 }
 export function reviewAt(ms,months=24){
  const d=new Date(ms),n=d.getUTCDate();

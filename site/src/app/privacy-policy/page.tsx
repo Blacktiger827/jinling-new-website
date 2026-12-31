@@ -84,7 +84,10 @@ export default function PrivacyPolicyPage() {
               <p className={paragraphClass}>
                 You can tell us how you heard about Jinling after submitting. This is optional.
                 With your permission, we also record the first page and referral channel
-                we can identify and the channel on your current visit. We keep your feedback
+                we can identify and the channel on your current visit. Your browser keeps the first
+                source for up to 90 days. A visit expires after 30 minutes of inactivity.
+                If you choose WhatsApp, a random reference in the draft lets us match a message
+                you send with its source. You may remove it before sending. We keep your feedback
                 separate from these records. A missing source does not prevent submission.
               </p>
             </section>
@@ -93,7 +96,9 @@ export default function PrivacyPolicyPage() {
               <h2 className={headingClass}>Google Analytics and its cookies</h2>
               <p className={paragraphClass}>
                 If you accept optional cookies, we use Google Analytics 4 to understand website traffic, page
-                visits, and engagement so we can improve our content and website.
+                visits, contact clicks, form starts, errors and successful submissions. We exclude
+                inquiry text, contact details, files and reference numbers from these event parameters.
+                Preview events stay in the current browser tab and do not enter our GA4 reports.
                 Google receives usage information such as the pages visited,
                 session statistics, approximate location, and browser and device
                 information.
