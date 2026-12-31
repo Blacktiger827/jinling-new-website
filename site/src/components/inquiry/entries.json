@@ -1,0 +1,66 @@
+{
+  "stainless-steel-coil": [
+    "Stainless Steel Coil",
+    "What grade, thickness, width and quantity do you need?"
+  ],
+  "stainless-steel-bar": [
+    "Stainless Steel Bar",
+    "Which grade, bar shape, dimensions and quantity do you need?"
+  ],
+  "stainless-steel-sheet": [
+    "Stainless Steel Sheet",
+    "What grade, finish, sheet size and quantity do you need?"
+  ],
+  "stainless-steel-tube-pipe": [
+    "Stainless Steel Tube & Pipe",
+    "Which grade, outside diameter, wall thickness and length do you need?"
+  ],
+  "stainless-steel-2b-finish": [
+    "2B Finish",
+    "Do you need sheet or coil? Share the grade, size and quantity if known."
+  ],
+  "stainless-steel-8k-mirror-finish": [
+    "8K Mirror Finish",
+    "What is the mirror finish for? Share the grade, size and quantity if known."
+  ],
+  "stainless-steel-afp-finish": [
+    "Anti-Fingerprint (AFP) Finish",
+    "Which base finish and application do you have in mind?"
+  ],
+  "stainless-steel-ba-finish": [
+    "BA Finish",
+    "Do you need BA sheet or coil? Share the grade and size if known."
+  ],
+  "stainless-steel-hairline-finish": [
+    "Hairline (HL) Finish",
+    "What sheet size and grain direction do you need?"
+  ],
+  "stainless-steel-no4-brushed-finish": [
+    "No.4 Brushed Finish",
+    "Which grade and size do you need? Tell us if you have a finish sample to match."
+  ],
+  "cut-to-length": [
+    "Cut-to-Length",
+    "What are the starting coil dimensions and the required cut length?"
+  ],
+  "packaging-logistics": [
+    "Packaging & Logistics",
+    "What are you shipping, and how would you like it packed?"
+  ],
+  "protective-coating": [
+    "Protective Coating",
+    "Which surface needs protection, and how will the material be used?"
+  ],
+  "protective-film": [
+    "Protective Film",
+    "Which finish are you protecting, and how will the material be processed?"
+  ],
+  "slitting-edging": [
+    "Slitting & Edging",
+    "What are the starting coil size, finished strip width and edge requirements?"
+  ],
+  "surface-finish-capability": [
+    "Surface Finishing",
+    "What material and finish do you have in mind? Tell us about the application."
+  ]
+}

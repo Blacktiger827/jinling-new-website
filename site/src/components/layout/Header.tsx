@@ -252,7 +252,7 @@ export function Header() {
 
             {/* CTA */}
             <Link
-              href="/contact"
+              href="/contact#pricing-request"
               className="ml-4 inline-flex items-center bg-brand-accent px-5 py-2 text-[0.95rem] font-semibold text-brand-dark transition-colors hover:bg-brand-accent-hover"
             >
               Contact Us
@@ -261,7 +261,7 @@ export function Header() {
 
           <div className="flex items-center gap-2 lg:hidden">
             <Link
-              href="/contact"
+              href="/contact#pricing-request"
               className="inline-flex min-h-11 items-center bg-brand-accent px-4 text-[0.8125rem] font-semibold text-brand-dark shadow-[0_8px_20px_rgba(246,208,68,0.22)] transition-colors hover:bg-brand-accent-hover"
             >
               Contact
@@ -355,7 +355,7 @@ export function Header() {
             About
           </Link>
           <Link
-            href="/contact"
+            href="/contact#pricing-request"
             className="mt-5 block w-full bg-brand-accent px-5 py-2.5 text-center text-sm font-semibold text-brand-dark transition-colors hover:bg-brand-accent-hover"
             onClick={closeMobileMenu}
           >

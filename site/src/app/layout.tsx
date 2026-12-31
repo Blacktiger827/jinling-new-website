@@ -3,8 +3,8 @@ import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SITE_URL } from "@/lib/structured-data";
-import { BasicAnalytics } from "@/components/analytics/BasicAnalytics";
-import { ClarityAnalytics } from "@/components/analytics/ClarityAnalytics";
+import { InquiryTools } from "@/components/inquiry/InquiryForm";
+import "@/components/inquiry/inquiry.css";
 
 export const metadata: Metadata = {
   title: {
@@ -76,8 +76,7 @@ export default function RootLayout({
         <Header />
         <main>{children}</main>
         <Footer />
-        <BasicAnalytics />
-        <ClarityAnalytics />
+        <InquiryTools />
       </body>
     </html>
   );

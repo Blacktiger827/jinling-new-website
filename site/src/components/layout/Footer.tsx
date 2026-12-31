@@ -160,7 +160,7 @@ export function Footer() {
                 ))}
               </ul>
               <Link
-                href="/contact"
+                href="/contact#pricing-request"
                 className="mt-4 inline-flex items-center bg-brand-accent px-5 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-brand-accent-hover"
               >
                 Contact Us
@@ -174,7 +174,7 @@ export function Footer() {
             &copy; {new Date().getFullYear()} Jinling Steel Co., Ltd. All rights reserved.
           </p>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-gray-500">
-            <Link href="/contact" className="transition-colors hover:text-gray-300">
+            <Link href="/contact#pricing-request" className="transition-colors hover:text-gray-300">
               Contact Us
             </Link>
             <Link href="/about" className="transition-colors hover:text-gray-300">
@@ -183,6 +183,7 @@ export function Footer() {
             <Link href="/privacy-policy" className="transition-colors hover:text-gray-300">
               Privacy Policy
             </Link>
+            <a href="#cookie-settings" className="transition-colors hover:text-gray-300">Cookie settings</a>
           </div>
         </div>
       </div>

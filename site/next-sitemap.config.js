@@ -9,7 +9,7 @@ module.exports = {
   siteUrl: "https://www.jinlingmetals.com",
   generateRobotsTxt: true,
   sitemapSize: 5000,
-  exclude: ["/get-quote"],
+  exclude: ["/get-quote", "/inquiry-preview"],
   changefreq: "weekly",
   priority: 0.7,
   transform: async (config, path) => {
